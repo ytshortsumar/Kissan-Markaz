@@ -8,6 +8,7 @@ dotenv.config({ path: fileURLToPath(new URL("./.env", import.meta.url)) });
 
 import connectdb from "./config/db.js";
 import http, { createServer } from "http";
+import { Server } from "socket.io";
 import authRoute from "./routes/Auth/authRoutes.js";
 import authReview from "./routes/Review/Review.js";
 import availabilityRoute from "./routes/Availability/availabilityRoutes.js";
@@ -20,7 +21,6 @@ import auditLogRoute from "./routes/AuditLog/auditLogRoutes.js";
 import equipmentRoute from "./routes/Equipment/equipmentRoutes.js";
 import disputeRoute from "./routes/Dispute/disputeRoutes.js";
 import getUser from "./routes/Auth/userRoutes.js";
-
 
 const app = express();
 
@@ -51,11 +51,64 @@ app.use("/api/dispute", disputeRoute);
 app.use("/api/getUser", getUser);
 
 
+
 // very basic method
 app.get("/", (req, res) => res.status(200).send("Welcome to the Home Page!"));
 
 const server = http.createServer(app);
 
+const io =new Server(server,{ //Initialize Socket.IO
+  cors:{
+    origin: "*",
+    methods: ["GET", "POST"]
+  }
+})
+
+const onlineUsers =  {};
+
+
+io.on("connection",(socket)=>{ //Detects whenever a new user connects to the chat..
+console.log("new user connected");
+console.log(socket.id);
+
+socket.on("user_joinied",(username)=>{ //Waits for the frontend to send a username.
+  onlineUsers[socket.id] = username;
+  console.log(`${username} joined the chat`);
+
+
+  io.emit("user_joined", { //io.emit() sends information to all connected users.
+    message: `${username} joined the chat`,
+    onlineUsers: Object.values(onlineUsers)
+  });
+});
+
+socket.on("send_message", (data) =>{ //Waits for a user to send a message from the frontend.
+  console.log("message recieved");
+
+
+  io.emit("receive_message", { //Sends the message to all connected users.
+    username: data.username,
+    message: data.message,
+    time: new Date().toLocaleTimeString()
+  });
+});
+
+
+socket.on("disconnect", (socket) => { //Detects when a user closes the chat or disconnects.
+  const username = onlineUsers[socket.id];
+  delete onlineUsers[socket.id];
+  console.log(`${username} disconnected`);
+
+
+  io.emit("user_left", {
+    message: `${username} left the chat`,
+    onlineUsers: Object.values(onlineUsers)
+  });
+});
+
+
+
+});
 connectdb();
 
 server.listen(5001, () => {

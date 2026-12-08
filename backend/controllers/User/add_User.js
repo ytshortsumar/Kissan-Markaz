@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import User from "../../models/User.js";
+import jwt from "jsonwebtoken";
 
 export const signupUser = async (req, res) => {
   try {
@@ -27,7 +28,7 @@ export const signupUser = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const userCreated = await User.create({
+  let userCreated = await User.create({
       name,
       email,
       password: hashedPassword,
@@ -40,8 +41,11 @@ export const signupUser = async (req, res) => {
 
     console.log("User Created Successfully:", userCreated._id);
 
+    let token = jwt.sign({id: userCreated._id}, process.env.JWT_SECRET_KEY, {expiresIn: "1h"});
+
     return res.status(200).json({
       message: "User Created Successfully",
+      token : token
     });
   } catch (error) {
     console.error("Signup error:", error);
