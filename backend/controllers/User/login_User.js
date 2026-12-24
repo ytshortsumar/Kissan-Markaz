@@ -25,9 +25,6 @@ export const LoginUser = async (req, res) => {
          }
    
 
-
-  
-
   } catch (error) {
     console.error("Login error:", error);
 

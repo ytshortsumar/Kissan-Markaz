@@ -23,9 +23,6 @@ export const getUser = async (req, res) => {
     })
 
     
-
-
-
   }catch (error) {
     console.error("Signup error:", error);
 
