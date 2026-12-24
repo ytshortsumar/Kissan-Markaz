@@ -1,8 +1,25 @@
 import express from "express";
-import { addAvailability } from "../../controllers/Availability/add_Availability.js";
+import {
+  addAvailability,
+  getAvailability,
+  deleteAvailability,
+} from "../../controllers/Availability/add_Availability.js";
+import { protect, authorizeRoles } from "../../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-router.post("/add_availability", addAvailability);
+router.get("/:equipmentId", getAvailability);
+router.post(
+  "/add_availability",
+  protect,
+  authorizeRoles("owner", "admin"),
+  addAvailability,
+);
+router.delete(
+  "/:id",
+  protect,
+  authorizeRoles("owner", "admin"),
+  deleteAvailability,
+);
 
 export default router;

@@ -2,6 +2,10 @@ import mongoose from "mongoose";
 
 const bookingSchema = mongoose.Schema(
   {
+    bookingNumber: {
+      type: String,
+      unique: true,
+    },
     farmer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -29,6 +33,16 @@ const bookingSchema = mongoose.Schema(
       type: Date,
       required: true,
     },
+    rentalUnit: {
+      type: String,
+      enum: ["hour", "day", "acre"],
+      default: "day",
+    },
+    quantity: {
+      type: Number,
+      min: 1,
+      default: 1,
+    },
     acres: {
       type: Number,
       min: 0,
@@ -36,6 +50,21 @@ const bookingSchema = mongoose.Schema(
     fieldLocation: {
       type: String,
       required: true,
+      trim: true,
+    },
+    operatorIncluded: {
+      type: Boolean,
+      default: false,
+    },
+    fuelIncluded: {
+      type: Boolean,
+      default: false,
+    },
+    priceBreakdown: {
+      rental: { type: Number, default: 0 },
+      operator: { type: Number, default: 0 },
+      platformFee: { type: Number, default: 0 },
+      total: { type: Number, default: 0 },
     },
     totalPrice: {
       type: Number,
@@ -51,6 +80,7 @@ const bookingSchema = mongoose.Schema(
         "in_progress",
         "completed",
         "cancelled",
+        "disputed",
       ],
       default: "pending",
     },
@@ -59,10 +89,34 @@ const bookingSchema = mongoose.Schema(
       enum: ["unpaid", "pending", "paid", "refunded"],
       default: "unpaid",
     },
+    cancellationReason: {
+      type: String,
+      trim: true,
+    },
+    beforePhotos: [String],
+    afterPhotos: [String],
+    statusHistory: [
+      {
+        status: String,
+        changedBy: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "User",
+        },
+        reason: String,
+        changedAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
+    completedAt: Date,
   },
   {
     timestamps: true,
   },
 );
+
+bookingSchema.index({ equipment: 1, status: 1, startDate: 1, endDate: 1 });
+bookingSchema.index({ farmer: 1, createdAt: -1 });
 
 export default mongoose.model("Booking", bookingSchema);

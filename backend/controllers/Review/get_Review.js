@@ -2,25 +2,31 @@ import Review from "../../models/Review.js";
 
 export const getReview = async (req, res) => {
   try {
-    const page = req.query.page || 1;
-    const limit = req.query.limit || 2;
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 10));
+    const skip = (page - 1) * limit;
 
-    let skip = (page - 1) * limit;
+    const filter = {};
+    if (req.params.equipmentId) {
+      filter.equipment = req.params.equipmentId;
+    }
 
-    let Totalreviews = await Review.countDocuments();
-    let review = await Review.find()
+    const totalReviews = await Review.countDocuments(filter);
+    const reviews = await Review.find(filter)
+      .populate("reviewer", "name")
+      .populate("equipment", "name category")
       .skip(skip)
       .limit(limit)
       .sort({ createdAt: -1 });
 
-    let totalpages = Math.ceil(Totalreviews / limit);
+    const totalPages = Math.ceil(totalReviews / limit);
 
-    res.json({
+    return res.status(200).json({
       current_page: page,
-      total_pages: totalpages,
-      total_reviews: Totalreviews,
-      limit: limit,
-      reviews: review,
+      total_pages: totalPages,
+      total_reviews: totalReviews,
+      limit,
+      reviews,
     });
   } catch (error) {
     console.error("Get reviews error:", error);

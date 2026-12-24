@@ -2,11 +2,10 @@ import Notification from "../../models/Notification.js";
 
 export const addNotification = async (req, res) => {
   try {
-    const user = req.body.user;
-    const title = req.body.title;
-    const message = req.body.message;
-    const type = req.body.type;
-    const isRead = req.body.isRead;
+    const user = req.body.user || req.user._id;
+    const title = req.body.title?.trim();
+    const message = req.body.message?.trim();
+    const type = req.body.type || "system";
 
     if (!user || !title || !message) {
       return res.status(400).json({
@@ -19,7 +18,6 @@ export const addNotification = async (req, res) => {
       title,
       message,
       type,
-      isRead,
     });
 
     return res.status(201).json({
@@ -29,11 +27,46 @@ export const addNotification = async (req, res) => {
   } catch (error) {
     console.error("Add notification error:", error);
 
-    return res.status(error.name === "ValidationError" ? 400 : 500).json({
-      message:
-        error.name === "ValidationError"
-          ? error.message
-          : "Something Went Wrong, Please Contact Support",
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const getMyNotifications = async (req, res) => {
+  try {
+    const notifications = await Notification.find({ user: req.user._id })
+      .sort({ createdAt: -1 })
+      .limit(30);
+
+    return res.status(200).json({ notifications });
+  } catch (error) {
+    console.error("Get notifications error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const markNotificationRead = async (req, res) => {
+  try {
+    const notification = await Notification.findOneAndUpdate(
+      { _id: req.params.id, user: req.user._id },
+      { isRead: true },
+      { new: true },
+    );
+
+    if (!notification) {
+      return res.status(404).json({ message: "Notification not found" });
+    }
+
+    return res.status(200).json({ notification });
+  } catch (error) {
+    console.error("Mark notification read error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
     });
   }
 };

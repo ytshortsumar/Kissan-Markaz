@@ -1,7 +1,13 @@
 import mongoose from "mongoose";
+import { generateCode } from "../utils/codeGenerator.js";
 
 const operatorSchema = mongoose.Schema(
   {
+    operatorCode: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -13,12 +19,50 @@ const operatorSchema = mongoose.Schema(
         type: String,
       },
     ],
+    machineryTypes: [
+      {
+        type: String,
+      },
+    ],
+    languages: [
+      {
+        type: String,
+      },
+    ],
+    bio: {
+      type: String,
+      trim: true,
+    },
     experienceYears: {
       type: Number,
       min: 0,
       default: 0,
     },
+    cnicNumber: {
+      type: String,
+      trim: true,
+    },
+    licenseNumber: {
+      type: String,
+      trim: true,
+    },
+    licenseImage: {
+      type: String,
+      trim: true,
+    },
+    experienceCertificateImage: {
+      type: String,
+      trim: true,
+    },
+    emergencyContact: {
+      type: String,
+      trim: true,
+    },
     pricePerHour: {
+      type: Number,
+      min: 0,
+    },
+    pricePerDay: {
       type: Number,
       min: 0,
     },
@@ -29,15 +73,31 @@ const operatorSchema = mongoose.Schema(
     serviceArea: {
       type: String,
       required: true,
+      trim: true,
     },
     isAvailable: {
       type: Boolean,
       default: true,
+    },
+    verificationStatus: {
+      type: String,
+      enum: ["pending", "approved", "rejected", "changes_requested"],
+      default: "pending",
+    },
+    verificationNote: {
+      type: String,
+      trim: true,
     },
   },
   {
     timestamps: true,
   },
 );
+
+operatorSchema.pre("save", function () {
+  if (!this.operatorCode) {
+    this.operatorCode = generateCode("OPR");
+  }
+});
 
 export default mongoose.model("Operator", operatorSchema);

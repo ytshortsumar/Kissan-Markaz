@@ -9,24 +9,36 @@
   align-items: center;
   justify-content: center;
   padding: 40px 18px;
-  background: linear-gradient(135deg, #eef8f0 0%, #f5f8f5 55%, #e8f2eb 100%);
-  font-family: Arial, Helvetica, sans-serif;
-  color: #20352a;
+  background: var(--km-bg, #f7f8f5);
+  color: var(--km-ink, #1b241e);
 }
 
 .signup-container {
   width: 100%;
-  max-width: 720px;
-  padding: 38px;
+  max-width: 760px;
+  padding: 36px;
   background: #ffffff;
-  border: 1px solid #e1ebe3;
-  border-radius: 18px;
-  box-shadow: 0 16px 42px rgba(36, 75, 49, 0.10);
+  border: 1px solid var(--km-border, #e1e6e0);
+  border-radius: 14px;
+  box-shadow: 0 4px 20px rgba(22, 54, 36, 0.05);
+}
+
+.signup-wordmark {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: #183c28;
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.6px;
+  text-decoration: none;
+}
+
+.signup-wordmark span {
+  color: #27834b;
 }
 
 .signup-header {
-  margin-bottom: 28px;
-  text-align: center;
+  margin-bottom: 24px;
 }
 
 .signup-eyebrow {

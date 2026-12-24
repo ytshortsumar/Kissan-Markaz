@@ -8,18 +8,17 @@
   display: grid;
   place-items: center;
   padding: 36px 18px;
-  background: linear-gradient(135deg, #eef8f0 0%, #f5f8f5 55%, #e8f2eb 100%);
-  color: #20352a;
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--km-bg, #f7f8f5);
+  color: var(--km-ink, #1b241e);
 }
 
 .login-container {
-  width: min(100%, 480px);
-  padding: 40px;
-  border: 1px solid #e1ebe3;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 16px 42px rgba(36, 75, 49, 0.1);
+  width: min(100%, 440px);
+  padding: 36px;
+  border: 1px solid var(--km-border, #e1e6e0);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 4px 20px rgba(22, 54, 36, 0.05);
 }
 
 .login-wordmark {
@@ -144,6 +143,23 @@
 .login-button:disabled {
   cursor: wait;
   opacity: 0.72;
+}
+
+.login-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.login-forgot-link {
+  color: #27834b;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.login-forgot-link:hover {
+  text-decoration: underline;
 }
 
 .login-signup-prompt {

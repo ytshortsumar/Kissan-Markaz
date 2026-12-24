@@ -1,0 +1,776 @@
+import User from "../../models/User.js";
+import Equipment from "../../models/Equipment.js";
+import Operator from "../../models/Operator.js";
+import Booking from "../../models/Booking.js";
+import Availability from "../../models/Availability.js";
+import MaintenanceRecord from "../../models/MaintenanceRecord.js";
+import Dispute from "../../models/Dispute.js";
+import Payment from "../../models/Payment.js";
+import AuditLog from "../../models/AuditLog.js";
+import Notification from "../../models/Notification.js";
+import { escapeRegex } from "../../utils/regexHelper.js";
+import { createUserNotification } from "../../utils/notifyHelper.js";
+
+function summarizeByField(items, field, values) {
+  const summary = { total: items.length };
+  for (const val of values) {
+    summary[val] = items.filter((item) => item[field] === val).length;
+  }
+  return summary;
+}
+
+export const getAdminDashboard = async (req, res) => {
+  try {
+    const [
+      allUsers,
+      allEquipment,
+      allOperators,
+      allBookings,
+      allDisputes,
+      paidPayments,
+    ] = await Promise.all([
+      User.find().select("role kycStatus accountStatus").lean(),
+      Equipment.find().select("verificationStatus status").lean(),
+      Operator.find().select("verificationStatus").lean(),
+      Booking.find().select("status").lean(),
+      Dispute.find().select("status").lean(),
+      Payment.find({ status: "completed" }).select("amount").lean(),
+    ]);
+
+    const owners = allUsers.filter((u) => u.role === "owner");
+    const farmers = allUsers.filter((u) => u.role === "farmer");
+    const kycStatuses = [
+      "approved",
+      "pending",
+      "rejected",
+      "changes_requested",
+      "not_submitted",
+    ];
+    const eqStatuses = ["approved", "pending", "rejected", "changes_requested"];
+
+    const counts = {
+      owners: summarizeByField(owners, "kycStatus", kycStatuses),
+      farmers: summarizeByField(farmers, "kycStatus", kycStatuses),
+      operators: summarizeByField(allOperators, "verificationStatus", eqStatuses),
+      equipment: {
+        ...summarizeByField(allEquipment, "verificationStatus", eqStatuses),
+        maintenance: allEquipment.filter((e) => e.status === "maintenance").length,
+      },
+      bookings: summarizeByField(allBookings, "status", [
+        "pending",
+        "accepted",
+        "in_progress",
+        "completed",
+        "cancelled",
+        "rejected",
+        "disputed",
+      ]),
+      disputes: summarizeByField(allDisputes, "status", [
+        "open",
+        "under_review",
+        "resolved",
+        "rejected",
+      ]),
+    };
+
+    const totalRevenue = paidPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+
+    return res.status(200).json({
+      counts,
+      metrics: {
+        totalUsers: allUsers.length,
+        pendingKyc: counts.owners.pending + counts.farmers.pending,
+        totalEquipment: allEquipment.filter((e) => e.status !== "inactive").length,
+        pendingEquipment: counts.equipment.pending,
+        pendingOperators: counts.operators.pending,
+        totalBookings: counts.bookings.total,
+        completedBookings: counts.bookings.completed,
+        openDisputes: counts.disputes.open + counts.disputes.under_review,
+        totalRevenue,
+      },
+    });
+  } catch (error) {
+    console.error("Admin dashboard error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const getAdminUsers = async (req, res) => {
+  try {
+    const filter = {};
+    if (req.query.role && req.query.role !== "all") {
+      filter.role = req.query.role;
+    }
+    if (req.query.kycStatus && req.query.kycStatus !== "all") {
+      filter.kycStatus = req.query.kycStatus;
+    }
+    if (req.query.search) {
+      const keyword = escapeRegex(req.query.search.trim());
+      filter.$or = [
+        { userCode: { $regex: keyword, $options: "i" } },
+        { name: { $regex: keyword, $options: "i" } },
+        { email: { $regex: keyword, $options: "i" } },
+        { cnicNumber: { $regex: keyword, $options: "i" } },
+        { phone: { $regex: keyword, $options: "i" } },
+      ];
+    }
+
+    const [users, allEquipment] = await Promise.all([
+      User.find(filter)
+        .select("-password")
+        .sort({ kycSubmittedAt: -1, createdAt: -1 })
+        .limit(100)
+        .lean(),
+      Equipment.find().sort({ createdAt: -1 }).lean(),
+    ]);
+
+    const equipmentByOwner = new Map();
+    for (const eq of allEquipment) {
+      const key = String(eq.owner);
+      if (!equipmentByOwner.has(key)) equipmentByOwner.set(key, []);
+      equipmentByOwner.get(key).push(eq);
+    }
+
+    const enrichedUsers = users.map((u) => {
+      const owned = equipmentByOwner.get(String(u._id)) || [];
+      return {
+        ...u,
+        equipmentList: owned,
+        equipmentSummary: {
+          total: owned.length,
+          approved: owned.filter((e) => e.verificationStatus === "approved").length,
+          pending: owned.filter((e) => e.verificationStatus === "pending").length,
+          rejected: owned.filter((e) => e.verificationStatus === "rejected").length,
+          changes_requested: owned.filter(
+            (e) => e.verificationStatus === "changes_requested",
+          ).length,
+          maintenance: owned.filter((e) => e.status === "maintenance").length,
+        },
+      };
+    });
+
+    return res.status(200).json({ users: enrichedUsers });
+  } catch (error) {
+    console.error("Admin users error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const reviewAdminUserKyc = async (req, res) => {
+  try {
+    const kycStatus = req.body.kycStatus;
+    const reason = req.body.reason?.trim() || "";
+
+    if (!["approved", "rejected", "changes_requested"].includes(kycStatus)) {
+      return res.status(400).json({ message: "Invalid KYC decision" });
+    }
+
+    if (["rejected", "changes_requested"].includes(kycStatus) && !reason) {
+      return res.status(400).json({
+        message: "Please provide a clear reason when rejecting or requesting changes",
+      });
+    }
+
+    const user = await User.findById(req.params.id).select("-password");
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    user.kycStatus = kycStatus;
+    user.kycReviewNote = reason;
+    user.kycReviewedAt = new Date();
+    user.kycReviewedBy = req.user._id;
+    user.isVerified = kycStatus === "approved";
+    await user.save();
+
+    await Promise.all([
+      AuditLog.create({
+        performedBy: req.user._id,
+        action: `USER_KYC_${kycStatus.toUpperCase()}`,
+        targetType: "User",
+        targetId: user._id,
+        details: reason || `KYC ${kycStatus} for ${user.userCode || user.name}`,
+      }),
+      createUserNotification({
+        userId: user._id,
+        title: `Verification ${kycStatus.replace("_", " ")}`,
+        message: reason
+          ? `Your account verification was ${kycStatus.replace("_", " ")}: ${reason}`
+          : `Your account verification has been ${kycStatus}.`,
+        type: "system",
+      }),
+    ]);
+
+    return res.status(200).json({
+      message: `User KYC marked ${kycStatus.replace("_", " ")}`,
+      user,
+    });
+  } catch (error) {
+    console.error("Admin KYC review error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const updateAdminUserStatus = async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id).select("-password");
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const reason = req.body.reason?.trim() || "";
+    if (req.body.accountStatus === "suspended" && !reason) {
+      return res.status(400).json({
+        message: "Please provide a reason before suspending an account",
+      });
+    }
+
+    if (req.body.accountStatus) {
+      user.accountStatus = req.body.accountStatus;
+      user.accountStatusReason = reason;
+    }
+    if (req.body.isVerified !== undefined) {
+      user.isVerified = Boolean(req.body.isVerified);
+    }
+    await user.save();
+
+    await Promise.all([
+      AuditLog.create({
+        performedBy: req.user._id,
+        action: `USER_STATUS_${user.accountStatus.toUpperCase()}`,
+        targetType: "User",
+        targetId: user._id,
+        details:
+          reason ||
+          `${user.userCode || user.name}: Verified=${user.isVerified}, Status=${user.accountStatus}`,
+      }),
+      createUserNotification({
+        userId: user._id,
+        title: `Account ${user.accountStatus}`,
+        message: reason
+          ? `Account status changed to ${user.accountStatus}: ${reason}`
+          : `Your account status is now ${user.accountStatus}.`,
+        type: "system",
+      }),
+    ]);
+
+    return res.status(200).json({
+      message: "User status updated",
+      user,
+    });
+  } catch (error) {
+    console.error("Admin update user error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const deleteAdminUser = async (req, res) => {
+  try {
+    const reason = req.body?.reason?.trim();
+    if (!reason) {
+      return res.status(400).json({
+        message: "Please provide a reason to delete this user account",
+      });
+    }
+
+    if (String(req.params.id) === String(req.user._id)) {
+      return res.status(400).json({
+        message: "You cannot delete your own admin account",
+      });
+    }
+
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const ownedEquipment = await Equipment.find({ owner: user._id }).select("_id");
+    const ownedIds = ownedEquipment.map((e) => e._id);
+
+    await Promise.all([
+      ownedIds.length > 0
+        ? Availability.deleteMany({ equipment: { $in: ownedIds } })
+        : Promise.resolve(),
+      ownedIds.length > 0
+        ? MaintenanceRecord.deleteMany({ equipment: { $in: ownedIds } })
+        : Promise.resolve(),
+      Equipment.deleteMany({ owner: user._id }),
+      Operator.deleteMany({ user: user._id }),
+      Notification.deleteMany({ user: user._id }),
+      user.deleteOne(),
+      AuditLog.create({
+        performedBy: req.user._id,
+        action: "USER_DELETED",
+        targetType: "User",
+        targetId: user._id,
+        details: `Deleted ${user.userCode || ""} ${user.name} (${user.email}) along with ${ownedIds.length} machinery listings. Reason: ${reason}`,
+      }),
+    ]);
+
+    return res.status(200).json({
+      message: `User ${user.name} and ${ownedIds.length} machinery listing(s) deleted`,
+    });
+  } catch (error) {
+    console.error("Admin delete user error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const getAdminEquipment = async (req, res) => {
+  try {
+    const filter = {};
+    if (req.query.verificationStatus && req.query.verificationStatus !== "all") {
+      filter.verificationStatus = req.query.verificationStatus;
+    }
+
+    const equipment = await Equipment.find(filter)
+      .populate(
+        "owner",
+        "userCode name email phone whatsappNumber cnicNumber kycStatus isVerified district province",
+      )
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    return res.status(200).json({ equipment });
+  } catch (error) {
+    console.error("Admin equipment error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const verifyAdminEquipment = async (req, res) => {
+  try {
+    const verificationStatus = req.body.verificationStatus;
+    const reason = req.body.reason?.trim() || "";
+
+    if (
+      !["approved", "rejected", "changes_requested", "pending"].includes(
+        verificationStatus,
+      )
+    ) {
+      return res.status(400).json({ message: "Invalid verification status" });
+    }
+
+    if (
+      ["rejected", "changes_requested"].includes(verificationStatus) &&
+      !reason
+    ) {
+      return res.status(400).json({
+        message: "Please provide a reason when rejecting or requesting changes",
+      });
+    }
+
+    const equipment = await Equipment.findByIdAndUpdate(
+      req.params.id,
+      {
+        verificationStatus,
+        moderationReason: reason,
+        reviewedAt: new Date(),
+        reviewedBy: req.user._id,
+      },
+      { returnDocument: "after" },
+    );
+
+    if (!equipment) {
+      return res.status(404).json({ message: "Equipment not found" });
+    }
+
+    await Promise.all([
+      AuditLog.create({
+        performedBy: req.user._id,
+        action: `EQUIPMENT_${verificationStatus.toUpperCase()}`,
+        targetType: "Equipment",
+        targetId: equipment._id,
+        details: reason
+          ? `${equipment.equipmentCode || ""} ${equipment.name} marked ${verificationStatus}: ${reason}`
+          : `${equipment.equipmentCode || ""} ${equipment.name} marked ${verificationStatus}`,
+      }),
+      createUserNotification({
+        userId: equipment.owner,
+        title: `Listing ${verificationStatus.replace("_", " ")}`,
+        message: reason
+          ? `Your equipment "${equipment.name}" (${equipment.equipmentCode || ""}) was ${verificationStatus.replace("_", " ")}: ${reason}`
+          : `Your equipment "${equipment.name}" (${equipment.equipmentCode || ""}) has been ${verificationStatus} by admin.`,
+        type: "system",
+      }),
+    ]);
+
+    return res.status(200).json({
+      message: `Equipment ${verificationStatus.replace("_", " ")}`,
+      equipment,
+    });
+  } catch (error) {
+    console.error("Admin verify equipment error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const updateAdminEquipmentStatus = async (req, res) => {
+  try {
+    const status = req.body.status;
+    const reason = req.body.reason?.trim() || "";
+
+    if (!["available", "maintenance", "inactive"].includes(status)) {
+      return res.status(400).json({ message: "Invalid equipment operational status" });
+    }
+
+    if (status !== "available" && !reason) {
+      return res.status(400).json({
+        message: "Please provide a reason when marking a machine faulty or inactive",
+      });
+    }
+
+    const equipment = await Equipment.findByIdAndUpdate(
+      req.params.id,
+      {
+        status,
+        ...(reason ? { moderationReason: reason } : {}),
+      },
+      { returnDocument: "after" },
+    );
+
+    if (!equipment) {
+      return res.status(404).json({ message: "Equipment not found" });
+    }
+
+    await Promise.all([
+      AuditLog.create({
+        performedBy: req.user._id,
+        action: `EQUIPMENT_STATUS_${status.toUpperCase()}`,
+        targetType: "Equipment",
+        targetId: equipment._id,
+        details: reason
+          ? `${equipment.equipmentCode || ""} ${equipment.name} marked ${status}: ${reason}`
+          : `${equipment.equipmentCode || ""} ${equipment.name} marked ${status}`,
+      }),
+      createUserNotification({
+        userId: equipment.owner,
+        title: `Machine Status: ${status}`,
+        message: reason
+          ? `Your machine "${equipment.name}" was marked ${status} by admin: ${reason}`
+          : `Your machine "${equipment.name}" status was updated to ${status}.`,
+        type: "system",
+      }),
+    ]);
+
+    return res.status(200).json({
+      message: `Equipment status set to ${status}`,
+      equipment,
+    });
+  } catch (error) {
+    console.error("Admin update equipment status error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const deleteAdminEquipment = async (req, res) => {
+  try {
+    const reason = req.body?.reason?.trim();
+    if (!reason) {
+      return res.status(400).json({
+        message: "Please provide a reason to delete this listing",
+      });
+    }
+
+    const equipment = await Equipment.findById(req.params.id);
+    if (!equipment) {
+      return res.status(404).json({ message: "Equipment not found" });
+    }
+
+    await Promise.all([
+      Availability.deleteMany({ equipment: equipment._id }),
+      MaintenanceRecord.deleteMany({ equipment: equipment._id }),
+      equipment.deleteOne(),
+      AuditLog.create({
+        performedBy: req.user._id,
+        action: "EQUIPMENT_DELETED",
+        targetType: "Equipment",
+        targetId: equipment._id,
+        details: `Deleted ${equipment.equipmentCode || ""} "${equipment.name}". Reason: ${reason}`,
+      }),
+      createUserNotification({
+        userId: equipment.owner,
+        title: "Listing Removed by Admin",
+        message: `Your equipment "${equipment.name}" was removed by admin. Reason: ${reason}`,
+        type: "system",
+      }),
+    ]);
+
+    return res.status(200).json({
+      message: `Equipment "${equipment.name}" deleted`,
+    });
+  } catch (error) {
+    console.error("Admin delete equipment error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const getAdminOperators = async (req, res) => {
+  try {
+    const filter = {};
+    if (req.query.verificationStatus && req.query.verificationStatus !== "all") {
+      filter.verificationStatus = req.query.verificationStatus;
+    }
+
+    const operators = await Operator.find(filter)
+      .populate(
+        "user",
+        "userCode name email phone whatsappNumber fatherOrBusinessName cnicNumber cnicFrontImage cnicBackImage profilePhoto province district tehsil address kycStatus accountStatus isVerified",
+      )
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    return res.status(200).json({ operators });
+  } catch (error) {
+    console.error("Admin operators error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const verifyAdminOperator = async (req, res) => {
+  try {
+    const verificationStatus = req.body.verificationStatus;
+    const reason = req.body.reason?.trim() || "";
+
+    if (
+      !["approved", "rejected", "changes_requested"].includes(verificationStatus)
+    ) {
+      return res.status(400).json({ message: "Invalid operator decision" });
+    }
+
+    if (
+      ["rejected", "changes_requested"].includes(verificationStatus) &&
+      !reason
+    ) {
+      return res.status(400).json({
+        message: "Please provide a reason when rejecting or requesting changes",
+      });
+    }
+
+    const operator = await Operator.findByIdAndUpdate(
+      req.params.id,
+      {
+        verificationStatus,
+        verificationNote: reason,
+      },
+      { returnDocument: "after" },
+    );
+
+    if (!operator) {
+      return res.status(404).json({ message: "Operator profile not found" });
+    }
+
+    await User.findByIdAndUpdate(operator.user, {
+      kycStatus: verificationStatus,
+      kycReviewNote: reason,
+      kycReviewedAt: new Date(),
+      kycReviewedBy: req.user._id,
+      isVerified: verificationStatus === "approved",
+    });
+
+    await Promise.all([
+      AuditLog.create({
+        performedBy: req.user._id,
+        action: `OPERATOR_${verificationStatus.toUpperCase()}`,
+        targetType: "Operator",
+        targetId: operator._id,
+        details: reason || `${operator.operatorCode || "Operator"} marked ${verificationStatus}`,
+      }),
+      createUserNotification({
+        userId: operator.user,
+        title: `Operator Profile ${verificationStatus.replace("_", " ")}`,
+        message: reason
+          ? `Your operator verification was ${verificationStatus.replace("_", " ")}: ${reason}`
+          : `Your operator profile has been ${verificationStatus}.`,
+        type: "system",
+      }),
+    ]);
+
+    return res.status(200).json({
+      message: `Operator ${verificationStatus.replace("_", " ")}`,
+      operator,
+    });
+  } catch (error) {
+    console.error("Admin verify operator error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const deleteAdminOperator = async (req, res) => {
+  try {
+    const reason = req.body?.reason?.trim();
+    if (!reason) {
+      return res.status(400).json({
+        message: "Please provide a reason to delete this operator profile",
+      });
+    }
+
+    const operator = await Operator.findById(req.params.id);
+    if (!operator) {
+      return res.status(404).json({ message: "Operator profile not found" });
+    }
+
+    await Promise.all([
+      operator.deleteOne(),
+      AuditLog.create({
+        performedBy: req.user._id,
+        action: "OPERATOR_DELETED",
+        targetType: "Operator",
+        targetId: operator._id,
+        details: `Operator ${operator.operatorCode || ""} removed. Reason: ${reason}`,
+      }),
+      createUserNotification({
+        userId: operator.user,
+        title: "Operator Profile Removed",
+        message: `Your operator profile was removed by admin. Reason: ${reason}`,
+        type: "system",
+      }),
+    ]);
+
+    return res.status(200).json({ message: "Operator profile deleted" });
+  } catch (error) {
+    console.error("Admin delete operator error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const getAdminBookings = async (req, res) => {
+  try {
+    const bookings = await Booking.find()
+      .populate("equipment", "equipmentCode name category location")
+      .populate("farmer", "userCode name email phone")
+      .populate("owner", "userCode name email phone")
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    return res.status(200).json({ bookings });
+  } catch (error) {
+    console.error("Admin bookings error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const getAdminDisputes = async (req, res) => {
+  try {
+    const disputes = await Dispute.find()
+      .populate("booking", "bookingNumber status totalPrice fieldLocation")
+      .populate("raisedBy", "userCode name email phone role")
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    return res.status(200).json({ disputes });
+  } catch (error) {
+    console.error("Admin disputes error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const resolveAdminDispute = async (req, res) => {
+  try {
+    const status = req.body.status || "resolved";
+    const resolution = req.body.resolution?.trim();
+
+    if (!["under_review", "resolved", "rejected"].includes(status)) {
+      return res.status(400).json({ message: "Invalid dispute status" });
+    }
+
+    if (!resolution) {
+      return res.status(400).json({
+        message: "Please write a resolution note/reason for this dispute",
+      });
+    }
+
+    const dispute = await Dispute.findByIdAndUpdate(
+      req.params.id,
+      {
+        status,
+        resolution,
+        resolvedBy: req.user._id,
+        resolvedAt: new Date(),
+      },
+      { returnDocument: "after" },
+    );
+
+    if (!dispute) {
+      return res.status(404).json({ message: "Dispute not found" });
+    }
+
+    await AuditLog.create({
+      performedBy: req.user._id,
+      action: `DISPUTE_${status.toUpperCase()}`,
+      targetType: "Dispute",
+      targetId: dispute._id,
+      details: resolution,
+    });
+
+    return res.status(200).json({
+      message: "Dispute updated",
+      dispute,
+    });
+  } catch (error) {
+    console.error("Admin resolve dispute error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const getAdminAuditLogs = async (req, res) => {
+  try {
+    const logs = await AuditLog.find()
+      .populate("performedBy", "userCode name email role")
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    return res.status(200).json({ logs });
+  } catch (error) {
+    console.error("Admin audit logs error:", error);
+
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};

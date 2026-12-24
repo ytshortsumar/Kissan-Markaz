@@ -1,0 +1,1761 @@
+import { useEffect, useState } from "react";
+import { apiRequest, CATEGORY_LABELS, formatDate, formatPKR } from "../../utils/api.js";
+
+function DocPreview({ label, url }) {
+  if (!url) {
+    return (
+      <div className="adm-doc-card adm-doc-missing">
+        <span>{label}</span>
+        <div className="adm-doc-empty">Not uploaded</div>
+      </div>
+    );
+  }
+  const isPdf = String(url).toLowerCase().includes(".pdf");
+  return (
+    <div className="adm-doc-card">
+      <span>{label}</span>
+      {isPdf ? (
+        <a href={url} target="_blank" rel="noreferrer" className="adm-pdf-link">
+          Open PDF
+        </a>
+      ) : (
+        <a href={url} target="_blank" rel="noreferrer">
+          <img src={url} alt={label} />
+        </a>
+      )}
+    </div>
+  );
+}
+
+function MachineStatusBadges({ item }) {
+  return (
+    <div className="db-badges">
+      <span className={`db-status db-status-${item.verificationStatus}`}>
+        {(item.verificationStatus || "pending").replace("_", " ")}
+      </span>
+      {item.status && item.status !== "available" && (
+        <span className={`db-status db-status-${item.status}`}>
+          {item.status === "maintenance" ? "Faulty / Maintenance" : item.status}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function UserKycDossier({
+  userRecord,
+  isExpanded,
+  onToggle,
+  reasons,
+  onReasonFor,
+  onAction,
+}) {
+  const u = userRecord;
+  const reasonVal = reasons[u._id] || "";
+  const eqSummary = u.equipmentSummary || {
+    total: 0,
+    approved: 0,
+    pending: 0,
+    rejected: 0,
+    changes_requested: 0,
+    maintenance: 0,
+  };
+  const eqList = u.equipmentList || [];
+  const coords =
+    u.location?.coordinates?.length === 2
+      ? `${u.location.coordinates[1]}, ${u.location.coordinates[0]}`
+      : "Not set";
+
+  return (
+    <article className="db-card">
+      <div className="db-card-top">
+        <div>
+          {u.userCode && <span className="db-mono">{u.userCode}</span>}
+          <h3>{u.name}</h3>
+          <p className="db-meta">
+            {u.email} · {u.phone || "No phone"} · CNIC:{" "}
+            <strong>{u.cnicNumber || "Not provided"}</strong> ·{" "}
+            {u.district || "No district"}
+          </p>
+          {u.role === "owner" && (
+            <p className="db-meta">
+              <strong>Machinery Portfolio:</strong> {eqSummary.total} total ·{" "}
+              {eqSummary.approved} approved · {eqSummary.pending} pending ·{" "}
+              {eqSummary.rejected} rejected · {eqSummary.maintenance} faulty
+            </p>
+          )}
+        </div>
+        <div className="db-badges">
+          <span className={`db-status db-status-${u.kycStatus || "not_submitted"}`}>
+            KYC: {(u.kycStatus || "not_submitted").replace("_", " ")}
+          </span>
+          <span className={`db-status db-status-${u.accountStatus}`}>
+            {u.accountStatus}
+          </span>
+        </div>
+      </div>
+
+      <div className="db-card-actions">
+        <button
+          type="button"
+          className="db-btn db-btn-secondary"
+          onClick={onToggle}
+        >
+          {isExpanded ? "Hide Full Details & Documents" : "View Full Details & Documents"}
+        </button>
+      </div>
+
+      {isExpanded && (
+        <div className="adm-inspect-box">
+          <div className="adm-section-label">Identity &amp; Contact Details</div>
+          <div className="adm-detail-grid">
+            <span>
+              <strong>Account ID:</strong> {u.userCode || "Pending ID"}
+            </span>
+            <span>
+              <strong>Full Name:</strong> {u.name}
+            </span>
+            <span>
+              <strong>Father / Business Name:</strong>{" "}
+              {u.fatherOrBusinessName || "—"}
+            </span>
+            <span>
+              <strong>Email:</strong> {u.email}
+            </span>
+            <span>
+              <strong>Phone / WhatsApp:</strong> {u.phone || "—"} /{" "}
+              {u.whatsappNumber || "—"}
+            </span>
+            <span>
+              <strong>CNIC Number:</strong> {u.cnicNumber || "Not provided"}
+            </span>
+            <span>
+              <strong>Account Created:</strong> {formatDate(u.createdAt)}
+            </span>
+            <span>
+              <strong>Area:</strong>{" "}
+              {[u.tehsil, u.district, u.province].filter(Boolean).join(", ") || "—"}
+            </span>
+            <span>
+              <strong>Address &amp; GPS:</strong> {u.address || "—"} ({coords})
+            </span>
+          </div>
+
+          {u.role === "farmer" && (
+            <>
+              <div className="adm-section-label">Farmer &amp; Land Information</div>
+              <div className="adm-detail-grid">
+                <span>
+                  <strong>Farm Name:</strong> {u.farmDetails?.farmName || "—"}
+                </span>
+                <span>
+                  <strong>Total Acres:</strong>{" "}
+                  {u.farmDetails?.totalAcres ?? "—"}
+                </span>
+                <span>
+                  <strong>Primary Crops:</strong>{" "}
+                  {u.farmDetails?.primaryCrops || "—"}
+                </span>
+                <span>
+                  <strong>Irrigation Type:</strong>{" "}
+                  {u.farmDetails?.irrigationType || "—"}
+                </span>
+              </div>
+            </>
+          )}
+
+          {u.role === "owner" && (
+            <>
+              <div className="adm-section-label">Machinery Hub &amp; Business Details</div>
+              <div className="adm-detail-grid">
+                <span>
+                  <strong>Business / Hub Name:</strong>{" "}
+                  {u.ownerBusinessDetails?.businessName || "—"}
+                </span>
+                <span>
+                  <strong>Years in Business:</strong>{" "}
+                  {u.ownerBusinessDetails?.yearsInBusiness ?? "—"}
+                </span>
+                <span>
+                  <strong>Delivery Service:</strong>{" "}
+                  {u.ownerBusinessDetails?.deliveryAvailable
+                    ? `Yes (PKR ${u.ownerBusinessDetails?.deliveryRatePerKm || 0}/km)`
+                    : "Self-pickup / Not offered"}
+                </span>
+              </div>
+            </>
+          )}
+
+          <div className="adm-section-label">Submitted Documents &amp; Photos</div>
+          <div className="adm-docs-grid">
+            <DocPreview label="Profile Photo" url={u.profilePhoto} />
+            <DocPreview label="CNIC Front" url={u.cnicFrontImage} />
+            <DocPreview label="CNIC Back" url={u.cnicBackImage} />
+            {u.role === "farmer" && (
+              <DocPreview
+                label="Farm / Fard Proof"
+                url={u.farmDetails?.farmDocumentImage}
+              />
+            )}
+            {u.role === "owner" &&
+              (u.ownerBusinessDetails?.ownershipProofDocs || []).map(
+                (docUrl, idx) => (
+                  <DocPreview
+                    key={idx}
+                    label={`Business Proof #${idx + 1}`}
+                    url={docUrl}
+                  />
+                ),
+              )}
+          </div>
+
+          {u.kycReviewNote && (
+            <p className="db-meta">
+              <strong>Previous Admin Note:</strong> {u.kycReviewNote}
+            </p>
+          )}
+
+          <div className="adm-decision-bar">
+            <input
+              type="text"
+              placeholder="Write approval note, rejection reason, or deletion reason..."
+              value={reasonVal}
+              onChange={(e) => onReasonFor(u._id, e.target.value)}
+            />
+            <div className="db-card-actions">
+              <button
+                type="button"
+                className="db-btn db-btn-primary"
+                onClick={() =>
+                  onAction(() =>
+                    apiRequest(`/api/admin/users/${u._id}/kyc`, {
+                      method: "PATCH",
+                      body: {
+                        kycStatus: "approved",
+                        reason: reasonVal || "Documents verified",
+                      },
+                    }),
+                  )
+                }
+              >
+                Approve &amp; Verify KYC
+              </button>
+              <button
+                type="button"
+                className="db-btn db-btn-secondary"
+                onClick={() =>
+                  onAction(() =>
+                    apiRequest(`/api/admin/users/${u._id}/kyc`, {
+                      method: "PATCH",
+                      body: {
+                        kycStatus: "changes_requested",
+                        reason: reasonVal,
+                      },
+                    }),
+                  )
+                }
+              >
+                Request Changes
+              </button>
+              <button
+                type="button"
+                className="db-btn db-btn-danger"
+                onClick={() =>
+                  onAction(() =>
+                    apiRequest(`/api/admin/users/${u._id}/kyc`, {
+                      method: "PATCH",
+                      body: { kycStatus: "rejected", reason: reasonVal },
+                    }),
+                  )
+                }
+              >
+                Reject KYC
+              </button>
+              <button
+                type="button"
+                className="db-btn db-btn-secondary"
+                onClick={() =>
+                  onAction(() =>
+                    apiRequest(`/api/admin/users/${u._id}/status`, {
+                      method: "PATCH",
+                      body: {
+                        accountStatus:
+                          u.accountStatus === "active" ? "suspended" : "active",
+                        reason: reasonVal,
+                      },
+                    }),
+                  )
+                }
+              >
+                {u.accountStatus === "active" ? "Suspend Account" : "Restore Account"}
+              </button>
+              <button
+                type="button"
+                className="db-btn db-btn-danger"
+                onClick={() => {
+                  const extra =
+                    u.role === "owner"
+                      ? ` and ALL ${eqList.length} owned machinery listings`
+                      : "";
+                  if (
+                    window.confirm(
+                      `Delete ${u.name} (${u.userCode || u.role})${extra} permanently?`,
+                    )
+                  ) {
+                    onAction(() =>
+                      apiRequest(`/api/admin/users/${u._id}`, {
+                        method: "DELETE",
+                        body: { reason: reasonVal },
+                      }),
+                    );
+                  }
+                }}
+              >
+                {u.role === "owner" ? "Delete Owner & All Machines" : "Delete User"}
+              </button>
+            </div>
+          </div>
+
+          {u.role === "owner" && (
+            <div className="adm-owner-machines">
+              <div className="adm-section-label">
+                Owner&apos;s Machinery Portfolio ({eqSummary.total})
+              </div>
+              <div className="adm-summary-pills">
+                <span className="adm-pill">Total: {eqSummary.total}</span>
+                <span className="adm-pill adm-pill-ok">
+                  Approved: {eqSummary.approved}
+                </span>
+                <span className="adm-pill adm-pill-warn">
+                  Pending: {eqSummary.pending}
+                </span>
+                <span className="adm-pill adm-pill-bad">
+                  Rejected: {eqSummary.rejected}
+                </span>
+                <span className="adm-pill">
+                  Changes Req: {eqSummary.changes_requested}
+                </span>
+                <span className="adm-pill adm-pill-fault">
+                  Faulty / Maint: {eqSummary.maintenance}
+                </span>
+              </div>
+
+              {eqList.length === 0 ? (
+                <p className="db-empty" style={{ marginTop: "8px" }}>
+                  This owner has not submitted any machinery yet.
+                </p>
+              ) : (
+                <div className="adm-machine-list">
+                  {eqList.map((eq) => {
+                    const eqReason = reasons[eq._id] || "";
+                    return (
+                      <div key={eq._id} className="adm-machine-row">
+                        <div className="adm-machine-head">
+                          <div className="adm-machine-id-wrap">
+                            {eq.images?.[0] && (
+                              <img
+                                src={eq.images[0]}
+                                alt={eq.name}
+                                className="eq-fleet-thumb"
+                              />
+                            )}
+                            <div>
+                              {eq.equipmentCode && (
+                                <span className="db-mono">{eq.equipmentCode}</span>
+                              )}
+                              <h4>{eq.name}</h4>
+                              <p className="db-meta">
+                                {CATEGORY_LABELS[eq.category] || eq.category} ·{" "}
+                                {eq.location} · Reg/Serial:{" "}
+                                <strong>
+                                  {eq.registrationOrSerialNumber || "—"}
+                                </strong>{" "}
+                                · {formatPKR(eq.pricePerDay || eq.pricePerHour)}
+                              </p>
+                            </div>
+                          </div>
+                          <MachineStatusBadges item={eq} />
+                        </div>
+
+                        <div className="adm-detail-grid" style={{ marginTop: "8px" }}>
+                          <span>
+                            <strong>Brand / Model / Year:</strong>{" "}
+                            {[eq.brand, eq.model, eq.manufacturingYear]
+                              .filter(Boolean)
+                              .join(" / ") || "—"}
+                          </span>
+                          <span>
+                            <strong>Power / Capacity:</strong>{" "}
+                            {eq.horsepower || "—"} / {eq.capacity || "—"}
+                          </span>
+                          <span>
+                            <strong>Rates (Day / Hr / Acre):</strong>{" "}
+                            {formatPKR(eq.pricePerDay)} /{" "}
+                            {formatPKR(eq.pricePerHour)} /{" "}
+                            {formatPKR(eq.pricePerAcre)}
+                          </span>
+                          <span>
+                            <strong>Condition Notes:</strong>{" "}
+                            {eq.conditionNotes || "—"}
+                          </span>
+                        </div>
+
+                        {(eq.ownershipDocument || (eq.images || []).length > 0) && (
+                          <div className="adm-docs-grid" style={{ marginTop: "8px" }}>
+                            <DocPreview
+                              label="Ownership / Reg Book"
+                              url={eq.ownershipDocument}
+                            />
+                            {(eq.images || []).slice(0, 3).map((imgUrl, idx) => (
+                              <DocPreview
+                                key={idx}
+                                label={`Photo #${idx + 1}`}
+                                url={imgUrl}
+                              />
+                            ))}
+                          </div>
+                        )}
+
+                        {eq.moderationReason && (
+                          <p className="db-meta" style={{ marginTop: "6px" }}>
+                            <strong>Previous Reason:</strong> {eq.moderationReason}
+                          </p>
+                        )}
+
+                        <div className="adm-decision-bar" style={{ marginTop: "10px" }}>
+                          <input
+                            type="text"
+                            placeholder="Write machine approval note, rejection, faulty reason, or delete reason..."
+                            value={eqReason}
+                            onChange={(e) => onReasonFor(eq._id, e.target.value)}
+                          />
+                          <div className="db-card-actions">
+                            <button
+                              type="button"
+                              className="db-btn db-btn-primary"
+                              onClick={() =>
+                                onAction(() =>
+                                  apiRequest(
+                                    `/api/admin/equipment/${eq._id}/verification`,
+                                    {
+                                      method: "PATCH",
+                                      body: {
+                                        verificationStatus: "approved",
+                                        reason: eqReason || "Machine verified",
+                                      },
+                                    },
+                                  ),
+                                )
+                              }
+                            >
+                              Approve Machine
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-secondary"
+                              onClick={() =>
+                                onAction(() =>
+                                  apiRequest(
+                                    `/api/admin/equipment/${eq._id}/verification`,
+                                    {
+                                      method: "PATCH",
+                                      body: {
+                                        verificationStatus: "changes_requested",
+                                        reason: eqReason,
+                                      },
+                                    },
+                                  ),
+                                )
+                              }
+                            >
+                              Request Changes
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-danger"
+                              onClick={() =>
+                                onAction(() =>
+                                  apiRequest(
+                                    `/api/admin/equipment/${eq._id}/verification`,
+                                    {
+                                      method: "PATCH",
+                                      body: {
+                                        verificationStatus: "rejected",
+                                        reason: eqReason,
+                                      },
+                                    },
+                                  ),
+                                )
+                              }
+                            >
+                              Reject Machine
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-secondary"
+                              onClick={() =>
+                                onAction(() =>
+                                  apiRequest(`/api/admin/equipment/${eq._id}/status`, {
+                                    method: "PATCH",
+                                    body: {
+                                      status:
+                                        eq.status === "maintenance"
+                                          ? "available"
+                                          : "maintenance",
+                                      reason: eqReason,
+                                    },
+                                  }),
+                                )
+                              }
+                            >
+                              {eq.status === "maintenance"
+                                ? "Mark Working / Available"
+                                : "Mark Faulty (Maintenance)"}
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-danger"
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `Delete machine "${eq.name}" (${eq.equipmentCode || eq._id}) permanently?`,
+                                  )
+                                ) {
+                                  onAction(() =>
+                                    apiRequest(`/api/admin/equipment/${eq._id}`, {
+                                      method: "DELETE",
+                                      body: { reason: eqReason },
+                                    }),
+                                  );
+                                }
+                              }}
+                            >
+                              Delete Machine
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+export default function AdminPanel() {
+  const [adminTab, setAdminTab] = useState("overview");
+  const [counts, setCounts] = useState(null);
+  const [metrics, setMetrics] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [equipment, setEquipment] = useState([]);
+  const [operators, setOperators] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [disputes, setDisputes] = useState([]);
+  const [logs, setLogs] = useState([]);
+
+  const [userSearch, setUserSearch] = useState("");
+  const [kycFilter, setKycFilter] = useState("all");
+  const [eqFilter, setEqFilter] = useState("all");
+  const [eqSearch, setEqSearch] = useState("");
+  const [opFilter, setOpFilter] = useState("all");
+
+  const [inspectId, setInspectId] = useState("");
+  const [reasons, setReasons] = useState({});
+  const [feedback, setFeedback] = useState({ type: "", text: "" });
+  const [loading, setLoading] = useState(true);
+
+  async function fetchAdminPayload() {
+    const [
+      dashRes,
+      usersRes,
+      eqRes,
+      opRes,
+      bkRes,
+      dispRes,
+      logsRes,
+    ] = await Promise.all([
+      apiRequest("/api/admin/dashboard"),
+      apiRequest("/api/admin/users"),
+      apiRequest("/api/admin/equipment"),
+      apiRequest("/api/admin/operators"),
+      apiRequest("/api/admin/bookings"),
+      apiRequest("/api/admin/disputes"),
+      apiRequest("/api/admin/audit-logs"),
+    ]);
+    return { dashRes, usersRes, eqRes, opRes, bkRes, dispRes, logsRes };
+  }
+
+  async function loadAdminData() {
+    try {
+      const {
+        dashRes,
+        usersRes,
+        eqRes,
+        opRes,
+        bkRes,
+        dispRes,
+        logsRes,
+      } = await fetchAdminPayload();
+      setCounts(dashRes.counts || null);
+      setMetrics(dashRes.metrics);
+      setUsers(usersRes.users || []);
+      setEquipment(eqRes.equipment || []);
+      setOperators(opRes.operators || []);
+      setBookings(bkRes.bookings || []);
+      setDisputes(dispRes.disputes || []);
+      setLogs(logsRes.logs || []);
+    } catch (err) {
+      setFeedback({ type: "error", text: err.message });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    fetchAdminPayload()
+      .then(
+        ({
+          dashRes,
+          usersRes,
+          eqRes,
+          opRes,
+          bkRes,
+          dispRes,
+          logsRes,
+        }) => {
+          if (!active) return;
+          setCounts(dashRes.counts || null);
+          setMetrics(dashRes.metrics);
+          setUsers(usersRes.users || []);
+          setEquipment(eqRes.equipment || []);
+          setOperators(opRes.operators || []);
+          setBookings(bkRes.bookings || []);
+          setDisputes(dispRes.disputes || []);
+          setLogs(logsRes.logs || []);
+        },
+      )
+      .catch((err) => {
+        if (!active) return;
+        setFeedback({ type: "error", text: err.message });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function setReasonFor(id, val) {
+    setReasons((prev) => ({ ...prev, [id]: val }));
+  }
+
+  async function runAction(fn) {
+    setFeedback({ type: "", text: "" });
+    try {
+      const res = await fn();
+      setFeedback({ type: "success", text: res.message || "Action completed." });
+      await loadAdminData();
+    } catch (err) {
+      setFeedback({ type: "error", text: err.message });
+    }
+  }
+
+  if (loading) return <p className="db-empty">Loading Admin Control Center...</p>;
+
+  function filterUsersByRole(roleName) {
+    return users.filter((u) => {
+      if (u.role !== roleName) return false;
+      if (kycFilter !== "all" && (u.kycStatus || "not_submitted") !== kycFilter) {
+        return false;
+      }
+      if (userSearch.trim()) {
+        const q = userSearch.trim().toLowerCase();
+        return (
+          u.userCode?.toLowerCase().includes(q) ||
+          u.name?.toLowerCase().includes(q) ||
+          u.email?.toLowerCase().includes(q) ||
+          u.cnicNumber?.toLowerCase().includes(q) ||
+          u.phone?.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }
+
+  const ownersList = filterUsersByRole("owner");
+  const farmersList = filterUsersByRole("farmer");
+  const filteredEquipment = equipment.filter((e) => {
+    if (eqFilter === "maintenance") {
+      if (e.status !== "maintenance") return false;
+    } else if (eqFilter !== "all" && e.verificationStatus !== eqFilter) {
+      return false;
+    }
+    if (eqSearch.trim()) {
+      const q = eqSearch.trim().toLowerCase();
+      return (
+        e.equipmentCode?.toLowerCase().includes(q) ||
+        e.name?.toLowerCase().includes(q) ||
+        e.location?.toLowerCase().includes(q) ||
+        e.registrationOrSerialNumber?.toLowerCase().includes(q) ||
+        e.owner?.name?.toLowerCase().includes(q) ||
+        e.owner?.userCode?.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+  const filteredOperators =
+    opFilter === "all"
+      ? operators
+      : operators.filter((o) => o.verificationStatus === opFilter);
+
+  const ownerStats = counts?.owners || {
+    total: users.filter((u) => u.role === "owner").length,
+    approved: users.filter((u) => u.role === "owner" && u.kycStatus === "approved").length,
+    pending: users.filter((u) => u.role === "owner" && u.kycStatus === "pending").length,
+    rejected: users.filter((u) => u.role === "owner" && u.kycStatus === "rejected").length,
+    changes_requested: users.filter((u) => u.role === "owner" && u.kycStatus === "changes_requested").length,
+    not_submitted: users.filter((u) => u.role === "owner" && (!u.kycStatus || u.kycStatus === "not_submitted")).length,
+  };
+  const farmerStats = counts?.farmers || {
+    total: users.filter((u) => u.role === "farmer").length,
+    approved: users.filter((u) => u.role === "farmer" && u.kycStatus === "approved").length,
+    pending: users.filter((u) => u.role === "farmer" && u.kycStatus === "pending").length,
+    rejected: users.filter((u) => u.role === "farmer" && u.kycStatus === "rejected").length,
+    changes_requested: users.filter((u) => u.role === "farmer" && u.kycStatus === "changes_requested").length,
+    not_submitted: users.filter((u) => u.role === "farmer" && (!u.kycStatus || u.kycStatus === "not_submitted")).length,
+  };
+  const opStats = counts?.operators || {
+    total: operators.length,
+    approved: operators.filter((o) => o.verificationStatus === "approved").length,
+    pending: operators.filter((o) => o.verificationStatus === "pending").length,
+    rejected: operators.filter((o) => o.verificationStatus === "rejected").length,
+    changes_requested: operators.filter((o) => o.verificationStatus === "changes_requested").length,
+  };
+  const eqStats = counts?.equipment || {
+    total: equipment.length,
+    approved: equipment.filter((e) => e.verificationStatus === "approved").length,
+    pending: equipment.filter((e) => e.verificationStatus === "pending").length,
+    rejected: equipment.filter((e) => e.verificationStatus === "rejected").length,
+    changes_requested: equipment.filter((e) => e.verificationStatus === "changes_requested").length,
+    maintenance: equipment.filter((e) => e.status === "maintenance").length,
+  };
+  const bkStats = counts?.bookings || {
+    total: bookings.length,
+    pending: bookings.filter((b) => b.status === "pending").length,
+    accepted: bookings.filter((b) => b.status === "accepted").length,
+    in_progress: bookings.filter((b) => b.status === "in_progress").length,
+    completed: bookings.filter((b) => b.status === "completed").length,
+    cancelled: bookings.filter((b) => b.status === "cancelled").length,
+    rejected: bookings.filter((b) => b.status === "rejected").length,
+    disputed: bookings.filter((b) => b.status === "disputed").length,
+  };
+  const dispStats = counts?.disputes || {
+    total: disputes.length,
+    open: disputes.filter((d) => d.status === "open").length,
+    under_review: disputes.filter((d) => d.status === "under_review").length,
+    resolved: disputes.filter((d) => d.status === "resolved").length,
+    rejected: disputes.filter((d) => d.status === "rejected").length,
+  };
+
+  const pendingOwnersCount = ownerStats.pending;
+  const pendingFarmersCount = farmerStats.pending;
+
+  return (
+    <div className="db-stack">
+      {feedback.text && (
+        <p
+          className={`db-feedback ${
+            feedback.type === "error"
+              ? "db-feedback-error"
+              : "db-feedback-success"
+          }`}
+          role="status"
+        >
+          {feedback.text}
+        </p>
+      )}
+
+      <nav className="db-tabs" aria-label="Admin sections">
+        <button
+          type="button"
+          className={adminTab === "overview" ? "is-active" : ""}
+          onClick={() => setAdminTab("overview")}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          className={adminTab === "owners" ? "is-active" : ""}
+          onClick={() => setAdminTab("owners")}
+        >
+          Equipment Owners KYC ({ownersList.length})
+        </button>
+        <button
+          type="button"
+          className={adminTab === "farmers" ? "is-active" : ""}
+          onClick={() => setAdminTab("farmers")}
+        >
+          Farmers KYC ({farmersList.length})
+        </button>
+        <button
+          type="button"
+          className={adminTab === "operators" ? "is-active" : ""}
+          onClick={() => setAdminTab("operators")}
+        >
+          Operators License &amp; KYC ({operators.length})
+        </button>
+        <button
+          type="button"
+          className={adminTab === "equipment" ? "is-active" : ""}
+          onClick={() => setAdminTab("equipment")}
+        >
+          Equipment Listings ({equipment.length})
+        </button>
+        <button
+          type="button"
+          className={adminTab === "disputes" ? "is-active" : ""}
+          onClick={() => setAdminTab("disputes")}
+        >
+          Bookings &amp; Disputes ({disputes.length})
+        </button>
+        <button
+          type="button"
+          className={adminTab === "logs" ? "is-active" : ""}
+          onClick={() => setAdminTab("logs")}
+        >
+          Audit Logs ({logs.length})
+        </button>
+      </nav>
+
+      {adminTab === "overview" && metrics && (
+        <div className="db-stack">
+          <div className="db-metrics-grid">
+            <div className="db-metric">
+              <span>Registered Users</span>
+              <strong>{metrics.totalUsers}</strong>
+            </div>
+            <div className="db-metric">
+              <span>Pending Owners KYC</span>
+              <strong>{pendingOwnersCount}</strong>
+            </div>
+            <div className="db-metric">
+              <span>Pending Farmers KYC</span>
+              <strong>{pendingFarmersCount}</strong>
+            </div>
+            <div className="db-metric">
+              <span>Pending Operators</span>
+              <strong>{metrics.pendingOperators}</strong>
+            </div>
+            <div className="db-metric">
+              <span>Pending Equipment</span>
+              <strong>{metrics.pendingEquipment}</strong>
+            </div>
+            <div className="db-metric">
+              <span>Total Bookings</span>
+              <strong>{metrics.totalBookings}</strong>
+            </div>
+            <div className="db-metric">
+              <span>Open Disputes</span>
+              <strong>{metrics.openDisputes}</strong>
+            </div>
+            <div className="db-metric">
+              <span>Recorded Payments</span>
+              <strong>{formatPKR(metrics.totalRevenue)}</strong>
+            </div>
+          </div>
+
+          <section className="db-section">
+            <h2>Live Status Breakdown Across Platform</h2>
+            <div className="adm-counts-grid">
+              <div className="adm-count-card">
+                <div className="adm-count-head">
+                  <strong>Equipment Owners</strong>
+                  <span>{ownerStats.total}</span>
+                </div>
+                <div className="adm-summary-pills">
+                  <span className="adm-pill adm-pill-ok">Approved: {ownerStats.approved}</span>
+                  <span className="adm-pill adm-pill-warn">Pending: {ownerStats.pending}</span>
+                  <span className="adm-pill">Changes: {ownerStats.changes_requested}</span>
+                  <span className="adm-pill adm-pill-bad">Rejected: {ownerStats.rejected}</span>
+                  <span className="adm-pill">Not Sent: {ownerStats.not_submitted}</span>
+                </div>
+              </div>
+
+              <div className="adm-count-card">
+                <div className="adm-count-head">
+                  <strong>Farmers</strong>
+                  <span>{farmerStats.total}</span>
+                </div>
+                <div className="adm-summary-pills">
+                  <span className="adm-pill adm-pill-ok">Approved: {farmerStats.approved}</span>
+                  <span className="adm-pill adm-pill-warn">Pending: {farmerStats.pending}</span>
+                  <span className="adm-pill">Changes: {farmerStats.changes_requested}</span>
+                  <span className="adm-pill adm-pill-bad">Rejected: {farmerStats.rejected}</span>
+                  <span className="adm-pill">Not Sent: {farmerStats.not_submitted}</span>
+                </div>
+              </div>
+
+              <div className="adm-count-card">
+                <div className="adm-count-head">
+                  <strong>Machinery Listings</strong>
+                  <span>{eqStats.total}</span>
+                </div>
+                <div className="adm-summary-pills">
+                  <span className="adm-pill adm-pill-ok">Approved: {eqStats.approved}</span>
+                  <span className="adm-pill adm-pill-warn">Pending: {eqStats.pending}</span>
+                  <span className="adm-pill">Changes: {eqStats.changes_requested}</span>
+                  <span className="adm-pill adm-pill-bad">Rejected: {eqStats.rejected}</span>
+                  <span className="adm-pill adm-pill-fault">Faulty/Maint: {eqStats.maintenance}</span>
+                </div>
+              </div>
+
+              <div className="adm-count-card">
+                <div className="adm-count-head">
+                  <strong>Operators</strong>
+                  <span>{opStats.total}</span>
+                </div>
+                <div className="adm-summary-pills">
+                  <span className="adm-pill adm-pill-ok">Approved: {opStats.approved}</span>
+                  <span className="adm-pill adm-pill-warn">Pending: {opStats.pending}</span>
+                  <span className="adm-pill">Changes: {opStats.changes_requested}</span>
+                  <span className="adm-pill adm-pill-bad">Rejected: {opStats.rejected}</span>
+                </div>
+              </div>
+
+              <div className="adm-count-card">
+                <div className="adm-count-head">
+                  <strong>Bookings</strong>
+                  <span>{bkStats.total}</span>
+                </div>
+                <div className="adm-summary-pills">
+                  <span className="adm-pill adm-pill-warn">Pending: {bkStats.pending}</span>
+                  <span className="adm-pill">Accepted: {bkStats.accepted}</span>
+                  <span className="adm-pill">Active: {bkStats.in_progress}</span>
+                  <span className="adm-pill adm-pill-ok">Done: {bkStats.completed}</span>
+                  <span className="adm-pill adm-pill-bad">
+                    Cancelled/Disp: {bkStats.cancelled + bkStats.rejected + bkStats.disputed}
+                  </span>
+                </div>
+              </div>
+
+              <div className="adm-count-card">
+                <div className="adm-count-head">
+                  <strong>Disputes</strong>
+                  <span>{dispStats.total}</span>
+                </div>
+                <div className="adm-summary-pills">
+                  <span className="adm-pill adm-pill-bad">Open: {dispStats.open}</span>
+                  <span className="adm-pill adm-pill-warn">Review: {dispStats.under_review}</span>
+                  <span className="adm-pill adm-pill-ok">Resolved: {dispStats.resolved}</span>
+                  <span className="adm-pill">Dismissed: {dispStats.rejected}</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="db-section">
+            <h2>Pending Moderation Queues</h2>
+            <div className="adm-quick-queues">
+              <button
+                type="button"
+                className="adm-queue-card"
+                onClick={() => {
+                  setKycFilter("pending");
+                  setAdminTab("owners");
+                }}
+              >
+                <strong>{pendingOwnersCount}</strong>
+                <span>Review Equipment Owners KYC &rarr;</span>
+              </button>
+              <button
+                type="button"
+                className="adm-queue-card"
+                onClick={() => {
+                  setKycFilter("pending");
+                  setAdminTab("farmers");
+                }}
+              >
+                <strong>{pendingFarmersCount}</strong>
+                <span>Review Farmers KYC &rarr;</span>
+              </button>
+              <button
+                type="button"
+                className="adm-queue-card"
+                onClick={() => {
+                  setOpFilter("pending");
+                  setAdminTab("operators");
+                }}
+              >
+                <strong>{metrics.pendingOperators}</strong>
+                <span>Review Operator Licenses &rarr;</span>
+              </button>
+              <button
+                type="button"
+                className="adm-queue-card"
+                onClick={() => {
+                  setEqFilter("pending");
+                  setAdminTab("equipment");
+                }}
+              >
+                <strong>{metrics.pendingEquipment}</strong>
+                <span>Moderate Equipment Listings &rarr;</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {(adminTab === "owners" || adminTab === "farmers") && (
+        <section className="db-section">
+          <div className="db-section-head">
+            <h2>
+              {adminTab === "owners"
+                ? "Equipment Owners — KYC, Details & Machinery Portfolio"
+                : "Farmers — KYC & Land Documentation"}
+            </h2>
+            <div className="adm-filters">
+              <input
+                type="text"
+                className="db-select"
+                placeholder="Search ID (OWN/FRM), name, CNIC..."
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+              />
+              <select
+                className="db-select"
+                value={kycFilter}
+                onChange={(e) => setKycFilter(e.target.value)}
+              >
+                <option value="all">
+                  All KYC ({adminTab === "owners" ? ownerStats.total : farmerStats.total})
+                </option>
+                <option value="pending">
+                  Pending ({adminTab === "owners" ? ownerStats.pending : farmerStats.pending})
+                </option>
+                <option value="approved">
+                  Approved ({adminTab === "owners" ? ownerStats.approved : farmerStats.approved})
+                </option>
+                <option value="changes_requested">
+                  Changes Req ({adminTab === "owners" ? ownerStats.changes_requested : farmerStats.changes_requested})
+                </option>
+                <option value="rejected">
+                  Rejected ({adminTab === "owners" ? ownerStats.rejected : farmerStats.rejected})
+                </option>
+                <option value="not_submitted">
+                  Not Submitted ({adminTab === "owners" ? ownerStats.not_submitted : farmerStats.not_submitted})
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div className="adm-summary-pills" style={{ marginBottom: "14px" }}>
+            <span className="adm-pill">
+              Total: {adminTab === "owners" ? ownerStats.total : farmerStats.total}
+            </span>
+            <span className="adm-pill adm-pill-ok">
+              Approved: {adminTab === "owners" ? ownerStats.approved : farmerStats.approved}
+            </span>
+            <span className="adm-pill adm-pill-warn">
+              Pending: {adminTab === "owners" ? ownerStats.pending : farmerStats.pending}
+            </span>
+            <span className="adm-pill">
+              Changes Req: {adminTab === "owners" ? ownerStats.changes_requested : farmerStats.changes_requested}
+            </span>
+            <span className="adm-pill adm-pill-bad">
+              Rejected: {adminTab === "owners" ? ownerStats.rejected : farmerStats.rejected}
+            </span>
+          </div>
+
+          {(adminTab === "owners" ? ownersList : farmersList).length === 0 ? (
+            <p className="db-empty">
+              No {adminTab === "owners" ? "equipment owners" : "farmers"} match this filter.
+            </p>
+          ) : (
+            <div className="db-cards-list">
+              {(adminTab === "owners" ? ownersList : farmersList).map((u) => (
+                <UserKycDossier
+                  key={u._id}
+                  userRecord={u}
+                  isExpanded={inspectId === u._id}
+                  onToggle={() => setInspectId(inspectId === u._id ? "" : u._id)}
+                  reasons={reasons}
+                  onReasonFor={setReasonFor}
+                  onAction={runAction}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {adminTab === "operators" && (
+        <section className="db-section">
+          <div className="db-section-head">
+            <h2>Operators — Identity, Driving License &amp; Verification</h2>
+            <select
+              className="db-select"
+              value={opFilter}
+              onChange={(e) => setOpFilter(e.target.value)}
+            >
+              <option value="all">All ({opStats.total})</option>
+              <option value="pending">Pending ({opStats.pending})</option>
+              <option value="approved">Approved ({opStats.approved})</option>
+              <option value="changes_requested">Changes Req ({opStats.changes_requested})</option>
+              <option value="rejected">Rejected ({opStats.rejected})</option>
+            </select>
+          </div>
+
+          <div className="adm-summary-pills" style={{ marginBottom: "14px" }}>
+            <span className="adm-pill">Total: {opStats.total}</span>
+            <span className="adm-pill adm-pill-ok">Approved: {opStats.approved}</span>
+            <span className="adm-pill adm-pill-warn">Pending: {opStats.pending}</span>
+            <span className="adm-pill">Changes Req: {opStats.changes_requested}</span>
+            <span className="adm-pill adm-pill-bad">Rejected: {opStats.rejected}</span>
+          </div>
+
+          {filteredOperators.length === 0 ? (
+            <p className="db-empty">No operator profiles match this filter.</p>
+          ) : (
+            <div className="db-cards-list">
+              {filteredOperators.map((op) => {
+                const isOpen = inspectId === op._id;
+                const reasonVal = reasons[op._id] || "";
+                const opUser = op.user || {};
+                return (
+                  <article key={op._id} className="db-card">
+                    <div className="db-card-top">
+                      <div>
+                        {(op.operatorCode || opUser.userCode) && (
+                          <span className="db-mono">
+                            {op.operatorCode || "—"}
+                            {opUser.userCode ? ` · User: ${opUser.userCode}` : ""}
+                          </span>
+                        )}
+                        <h3>{opUser.name || "Operator"}</h3>
+                        <p className="db-meta">
+                          {opUser.email} · {opUser.phone || "No phone"} · License:{" "}
+                          <strong>{op.licenseNumber || "Not provided"}</strong> ·{" "}
+                          {op.serviceArea}
+                        </p>
+                      </div>
+                      <span
+                        className={`db-status db-status-${op.verificationStatus}`}
+                      >
+                        {op.verificationStatus.replace("_", " ")}
+                      </span>
+                    </div>
+
+                    <div className="db-card-actions">
+                      <button
+                        type="button"
+                        className="db-btn db-btn-secondary"
+                        onClick={() => setInspectId(isOpen ? "" : op._id)}
+                      >
+                        {isOpen
+                          ? "Hide Full Dossier"
+                          : "View Full Details, License & CNIC"}
+                      </button>
+                    </div>
+
+                    {isOpen && (
+                      <div className="adm-inspect-box">
+                        <div className="adm-section-label">
+                          Operator Identity &amp; License Details
+                        </div>
+                        <div className="adm-detail-grid">
+                          <span>
+                            <strong>Operator / Account ID:</strong>{" "}
+                            {op.operatorCode || "—"} / {opUser.userCode || "—"}
+                          </span>
+                          <span>
+                            <strong>Full Name:</strong> {opUser.name || "—"}
+                          </span>
+                          <span>
+                            <strong>CNIC Number:</strong>{" "}
+                            {op.cnicNumber || opUser.cnicNumber || "Not provided"}
+                          </span>
+                          <span>
+                            <strong>License Number:</strong>{" "}
+                            {op.licenseNumber || "Not provided"}
+                          </span>
+                          <span>
+                            <strong>Experience:</strong> {op.experienceYears} years
+                          </span>
+                          <span>
+                            <strong>Service Area:</strong> {op.serviceArea}
+                          </span>
+                          <span>
+                            <strong>Skills:</strong>{" "}
+                            {(op.skills || []).join(", ") || "—"}
+                          </span>
+                          <span>
+                            <strong>Machinery Types:</strong>{" "}
+                            {(op.machineryTypes || []).join(", ") || "—"}
+                          </span>
+                          <span>
+                            <strong>Languages:</strong>{" "}
+                            {(op.languages || []).join(", ") || "—"}
+                          </span>
+                          <span>
+                            <strong>Rates (Day / Hr):</strong>{" "}
+                            {formatPKR(op.pricePerDay)} /{" "}
+                            {formatPKR(op.pricePerHour)}
+                          </span>
+                          <span>
+                            <strong>Emergency Contact:</strong>{" "}
+                            {op.emergencyContact || "—"}
+                          </span>
+                          <span className="db-field-full">
+                            <strong>Bio:</strong> {op.bio || "—"}
+                          </span>
+                        </div>
+
+                        <div className="adm-section-label">
+                          Uploaded Identity &amp; License Documents
+                        </div>
+                        <div className="adm-docs-grid">
+                          <DocPreview label="Profile Photo" url={opUser.profilePhoto} />
+                          <DocPreview label="CNIC Front" url={opUser.cnicFrontImage} />
+                          <DocPreview label="CNIC Back" url={opUser.cnicBackImage} />
+                          <DocPreview
+                            label="Operator License"
+                            url={op.licenseImage}
+                          />
+                          <DocPreview
+                            label="Training Certificate"
+                            url={op.experienceCertificateImage}
+                          />
+                        </div>
+
+                        {op.verificationNote && (
+                          <p className="db-meta">
+                            <strong>Previous Reason:</strong> {op.verificationNote}
+                          </p>
+                        )}
+
+                        <div className="adm-decision-bar">
+                          <input
+                            type="text"
+                            placeholder="Enter approval note, rejection reason, or deletion reason..."
+                            value={reasonVal}
+                            onChange={(e) => setReasonFor(op._id, e.target.value)}
+                          />
+                          <div className="db-card-actions">
+                            <button
+                              type="button"
+                              className="db-btn db-btn-primary"
+                              onClick={() =>
+                                runAction(() =>
+                                  apiRequest(
+                                    `/api/admin/operators/${op._id}/verification`,
+                                    {
+                                      method: "PATCH",
+                                      body: {
+                                        verificationStatus: "approved",
+                                        reason: reasonVal || "License & KYC verified",
+                                      },
+                                    },
+                                  ),
+                                )
+                              }
+                            >
+                              Approve Operator
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-secondary"
+                              onClick={() =>
+                                runAction(() =>
+                                  apiRequest(
+                                    `/api/admin/operators/${op._id}/verification`,
+                                    {
+                                      method: "PATCH",
+                                      body: {
+                                        verificationStatus: "changes_requested",
+                                        reason: reasonVal,
+                                      },
+                                    },
+                                  ),
+                                )
+                              }
+                            >
+                              Request Changes
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-danger"
+                              onClick={() =>
+                                runAction(() =>
+                                  apiRequest(
+                                    `/api/admin/operators/${op._id}/verification`,
+                                    {
+                                      method: "PATCH",
+                                      body: {
+                                        verificationStatus: "rejected",
+                                        reason: reasonVal,
+                                      },
+                                    },
+                                  ),
+                                )
+                              }
+                            >
+                              Reject Operator
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-danger"
+                              onClick={() => {
+                                if (window.confirm("Delete this operator profile?")) {
+                                  runAction(() =>
+                                    apiRequest(`/api/admin/operators/${op._id}`, {
+                                      method: "DELETE",
+                                      body: { reason: reasonVal },
+                                    }),
+                                  );
+                                }
+                              }}
+                            >
+                              Delete Operator
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {adminTab === "equipment" && (
+        <section className="db-section">
+          <div className="db-section-head">
+            <h2>Equipment Moderation &amp; Document Review</h2>
+            <div className="adm-filters">
+              <input
+                type="text"
+                className="db-select"
+                placeholder="Search ID (EQP/OWN), name, reg no..."
+                value={eqSearch}
+                onChange={(e) => setEqSearch(e.target.value)}
+              />
+              <select
+                className="db-select"
+                value={eqFilter}
+                onChange={(e) => setEqFilter(e.target.value)}
+              >
+                <option value="all">All ({eqStats.total})</option>
+                <option value="pending">Pending ({eqStats.pending})</option>
+                <option value="approved">Approved ({eqStats.approved})</option>
+                <option value="changes_requested">
+                  Changes Req ({eqStats.changes_requested})
+                </option>
+                <option value="rejected">Rejected ({eqStats.rejected})</option>
+                <option value="maintenance">
+                  Faulty / Maintenance ({eqStats.maintenance})
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div className="adm-summary-pills" style={{ marginBottom: "14px" }}>
+            <span className="adm-pill">Total: {eqStats.total}</span>
+            <span className="adm-pill adm-pill-ok">Approved: {eqStats.approved}</span>
+            <span className="adm-pill adm-pill-warn">Pending: {eqStats.pending}</span>
+            <span className="adm-pill">Changes Req: {eqStats.changes_requested}</span>
+            <span className="adm-pill adm-pill-bad">Rejected: {eqStats.rejected}</span>
+            <span className="adm-pill adm-pill-fault">
+              Faulty / Maint: {eqStats.maintenance}
+            </span>
+          </div>
+
+          {filteredEquipment.length === 0 ? (
+            <p className="db-empty">No equipment listings in this filter.</p>
+          ) : (
+            <div className="db-cards-list">
+              {filteredEquipment.map((item) => {
+                const isOpen = inspectId === item._id;
+                const reasonVal = reasons[item._id] || "";
+                return (
+                  <article key={item._id} className="db-card">
+                    <div className="db-card-top">
+                      <div>
+                        {(item.equipmentCode || item.owner?.userCode) && (
+                          <span className="db-mono">
+                            {item.equipmentCode || "—"}
+                            {item.owner?.userCode
+                              ? ` · Owner: ${item.owner.userCode}`
+                              : ""}
+                          </span>
+                        )}
+                        <h3>{item.name}</h3>
+                        <p className="db-meta">
+                          {CATEGORY_LABELS[item.category]} · {item.location} · Owner:{" "}
+                          {item.owner?.name} (KYC: {item.owner?.kycStatus || "—"}) ·{" "}
+                          {formatPKR(item.pricePerDay || item.pricePerHour)}
+                        </p>
+                      </div>
+                      <MachineStatusBadges item={item} />
+                    </div>
+
+                    <div className="db-card-actions">
+                      <button
+                        type="button"
+                        className="db-btn db-btn-secondary"
+                        onClick={() => setInspectId(isOpen ? "" : item._id)}
+                      >
+                        {isOpen ? "Hide Photos & Docs" : "Inspect Photos, Specs & Docs"}
+                      </button>
+                    </div>
+
+                    {isOpen && (
+                      <div className="adm-inspect-box">
+                        <div className="adm-section-label">
+                          Machine Specifications &amp; Owner Details
+                        </div>
+                        <div className="adm-detail-grid">
+                          <span>
+                            <strong>Equipment / Owner ID:</strong>{" "}
+                            {item.equipmentCode || "—"} / {item.owner?.userCode || "—"}
+                          </span>
+                          <span>
+                            <strong>Brand / Model / Year:</strong>{" "}
+                            {[item.brand, item.model, item.manufacturingYear]
+                              .filter(Boolean)
+                              .join(" / ") || "—"}
+                          </span>
+                          <span>
+                            <strong>Power / Capacity:</strong>{" "}
+                            {item.horsepower || "—"} / {item.capacity || "—"}
+                          </span>
+                          <span>
+                            <strong>Registration / Serial No:</strong>{" "}
+                            {item.registrationOrSerialNumber || "Not provided"}
+                          </span>
+                          <span>
+                            <strong>Rates (Day / Hr / Acre):</strong>{" "}
+                            {formatPKR(item.pricePerDay)} /{" "}
+                            {formatPKR(item.pricePerHour)} /{" "}
+                            {formatPKR(item.pricePerAcre)}
+                          </span>
+                          <span>
+                            <strong>Compatible Crops:</strong>{" "}
+                            {(item.compatibleCrops || []).join(", ") || "—"}
+                          </span>
+                          <span>
+                            <strong>Delivery:</strong>{" "}
+                            {item.deliveryAvailable
+                              ? `Yes (${formatPKR(item.deliveryFee)})`
+                              : "At Hub"}
+                          </span>
+                          <span>
+                            <strong>Condition Notes:</strong>{" "}
+                            {item.conditionNotes || "—"}
+                          </span>
+                          <span>
+                            <strong>Owner Contact &amp; CNIC:</strong>{" "}
+                            {item.owner?.phone || item.owner?.email} (CNIC:{" "}
+                            {item.owner?.cnicNumber || "—"})
+                          </span>
+                        </div>
+
+                        <div className="adm-section-label">
+                          Uploaded Machine Photos &amp; Ownership Proof
+                        </div>
+                        <div className="adm-docs-grid">
+                          <DocPreview
+                            label="Ownership / Reg Book"
+                            url={item.ownershipDocument}
+                          />
+                          {(item.images || []).map((imgUrl, idx) => (
+                            <DocPreview
+                              key={idx}
+                              label={`Machine Photo #${idx + 1}`}
+                              url={imgUrl}
+                            />
+                          ))}
+                        </div>
+
+                        {item.moderationReason && (
+                          <p className="db-meta">
+                            <strong>Previous Reason:</strong>{" "}
+                            {item.moderationReason}
+                          </p>
+                        )}
+
+                        <div className="adm-decision-bar">
+                          <input
+                            type="text"
+                            placeholder="Enter approval note, rejection reason, or deletion reason..."
+                            value={reasonVal}
+                            onChange={(e) => setReasonFor(item._id, e.target.value)}
+                          />
+                          <div className="db-card-actions">
+                            <button
+                              type="button"
+                              className="db-btn db-btn-primary"
+                              onClick={() =>
+                                runAction(() =>
+                                  apiRequest(
+                                    `/api/admin/equipment/${item._id}/verification`,
+                                    {
+                                      method: "PATCH",
+                                      body: {
+                                        verificationStatus: "approved",
+                                        reason: reasonVal,
+                                      },
+                                    },
+                                  ),
+                                )
+                              }
+                            >
+                              Approve Listing
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-secondary"
+                              onClick={() =>
+                                runAction(() =>
+                                  apiRequest(
+                                    `/api/admin/equipment/${item._id}/verification`,
+                                    {
+                                      method: "PATCH",
+                                      body: {
+                                        verificationStatus: "changes_requested",
+                                        reason: reasonVal,
+                                      },
+                                    },
+                                  ),
+                                )
+                              }
+                            >
+                              Request Changes
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-danger"
+                              onClick={() =>
+                                runAction(() =>
+                                  apiRequest(
+                                    `/api/admin/equipment/${item._id}/verification`,
+                                    {
+                                      method: "PATCH",
+                                      body: {
+                                        verificationStatus: "rejected",
+                                        reason: reasonVal,
+                                      },
+                                    },
+                                  ),
+                                )
+                              }
+                            >
+                              Reject Listing
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-secondary"
+                              onClick={() =>
+                                runAction(() =>
+                                  apiRequest(`/api/admin/equipment/${item._id}/status`, {
+                                    method: "PATCH",
+                                    body: {
+                                      status:
+                                        item.status === "maintenance"
+                                          ? "available"
+                                          : "maintenance",
+                                      reason: reasonVal,
+                                    },
+                                  }),
+                                )
+                              }
+                            >
+                              {item.status === "maintenance"
+                                ? "Mark Working / Available"
+                                : "Mark Faulty (Maintenance)"}
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-danger"
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `Delete "${item.name}" permanently?`,
+                                  )
+                                ) {
+                                  runAction(() =>
+                                    apiRequest(`/api/admin/equipment/${item._id}`, {
+                                      method: "DELETE",
+                                      body: { reason: reasonVal },
+                                    }),
+                                  );
+                                }
+                              }}
+                            >
+                              Delete Listing
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {adminTab === "disputes" && (
+        <div className="db-stack">
+          <section className="db-section">
+            <h2>Disputes ({disputes.length})</h2>
+            {disputes.length === 0 ? (
+              <p className="db-empty">No disputes reported.</p>
+            ) : (
+              <div className="db-cards-list">
+                {disputes.map((d) => {
+                  const reasonVal = reasons[d._id] || "";
+                  return (
+                    <article key={d._id} className="db-card">
+                      <div className="db-card-top">
+                        <div>
+                          <h3>
+                            {d.reason} — Booking {d.booking?.bookingNumber}
+                          </h3>
+                          <p className="db-meta">
+                            Raised by: {d.raisedBy?.name} ({d.raisedBy?.phone}) ·{" "}
+                            {d.description}
+                          </p>
+                        </div>
+                        <span className={`db-status db-status-${d.status}`}>
+                          {d.status}
+                        </span>
+                      </div>
+
+                      {d.evidenceImages?.length > 0 && (
+                        <div className="adm-docs-grid" style={{ marginTop: "10px" }}>
+                          {d.evidenceImages.map((url, idx) => (
+                            <DocPreview
+                              key={idx}
+                              label={`Evidence #${idx + 1}`}
+                              url={url}
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      {d.resolution && (
+                        <p className="db-meta" style={{ marginTop: "8px" }}>
+                          <strong>Resolution:</strong> {d.resolution}
+                        </p>
+                      )}
+
+                      {["open", "under_review"].includes(d.status) && (
+                        <div className="adm-decision-bar" style={{ marginTop: "12px" }}>
+                          <input
+                            type="text"
+                            placeholder="Write dispute resolution reason / decision..."
+                            value={reasonVal}
+                            onChange={(e) => setReasonFor(d._id, e.target.value)}
+                          />
+                          <div className="db-card-actions">
+                            <button
+                              type="button"
+                              className="db-btn db-btn-primary"
+                              onClick={() =>
+                                runAction(() =>
+                                  apiRequest(`/api/admin/disputes/${d._id}/resolve`, {
+                                    method: "PATCH",
+                                    body: { status: "resolved", resolution: reasonVal },
+                                  }),
+                                )
+                              }
+                            >
+                              Mark Resolved
+                            </button>
+                            <button
+                              type="button"
+                              className="db-btn db-btn-danger"
+                              onClick={() =>
+                                runAction(() =>
+                                  apiRequest(`/api/admin/disputes/${d._id}/resolve`, {
+                                    method: "PATCH",
+                                    body: { status: "rejected", resolution: reasonVal },
+                                  }),
+                                )
+                              }
+                            >
+                              Dismiss Dispute
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="db-section">
+            <h2>All Platform Bookings ({bookings.length})</h2>
+            <div className="db-cards-list">
+              {bookings.map((b) => (
+                <article key={b._id} className="db-card">
+                  <div className="db-card-top">
+                    <div>
+                      <span className="db-mono">{b.bookingNumber}</span>
+                      <h3>{b.equipment?.name || "Equipment"}</h3>
+                      <p className="db-meta">
+                        Farmer: {b.farmer?.name} · Owner: {b.owner?.name} ·{" "}
+                        {formatDate(b.startDate)} &rarr; {formatDate(b.endDate)} ·{" "}
+                        {formatPKR(b.totalPrice)}
+                      </p>
+                    </div>
+                    <div className="db-badges">
+                      <span className={`db-status db-status-${b.status}`}>
+                        {b.status.replace("_", " ")}
+                      </span>
+                      <span className="db-pay-badge">{b.paymentStatus}</span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {adminTab === "logs" && (
+        <section className="db-section">
+          <h2>Admin Audit Logs</h2>
+          {logs.length === 0 ? (
+            <p className="db-empty">No audit logs recorded yet.</p>
+          ) : (
+            <ul className="db-log-list">
+              {logs.map((log) => (
+                <li key={log._id}>
+                  <strong>{log.action}</strong> ({log.targetType}) — {log.details} ·{" "}
+                  <span>
+                    by {log.performedBy?.name || "Admin"} on{" "}
+                    {formatDate(log.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

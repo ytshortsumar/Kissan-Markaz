@@ -12,10 +12,15 @@ const disputeSchema = mongoose.Schema(
       ref: "User",
       required: true,
     },
+    reason: {
+      type: String,
+      trim: true,
+    },
     description: {
       type: String,
       required: true,
     },
+    evidenceImages: [String],
     status: {
       type: String,
       enum: ["open", "under_review", "resolved", "rejected"],

@@ -1,11 +1,38 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { useAuth } from "../context/useAuth.js";
+import {
+  getFirebaseAuth,
+  isFirebaseClientReady,
+} from "../config/firebase.js";
+import { apiRequest } from "../utils/api.js";
 import "./login.css";
+
+function formatLoginError(error) {
+  if (
+    error?.code === "auth/invalid-credential" ||
+    error?.code === "auth/user-not-found" ||
+    error?.code === "auth/wrong-password"
+  ) {
+    return "Invalid email or password.";
+  }
+  if (error?.code === "auth/too-many-requests") {
+    return "Too many login attempts. Please wait a few minutes and try again.";
+  }
+  if (error instanceof TypeError) {
+    return "Could not connect to the server. Please try again.";
+  }
+  return error?.message || "Unable to log in. Please try again.";
+}
 
 export default function Login() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { saveAuth, logout } = useAuth();
+  const navigate = useNavigate();
+  const firebaseEnabled = isFirebaseClientReady();
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -14,35 +41,55 @@ export default function Login() {
 
     const form = event.currentTarget;
     const formData = new FormData(form);
-    const payload = {
-      email: String(formData.get("email") ?? "").trim(),
-      password: String(formData.get("password") ?? ""),
-    };
+    const email = String(formData.get("email") ?? "").trim().toLowerCase();
+    const password = String(formData.get("password") ?? "");
 
     setIsSubmitting(true);
     try {
-      const apiBaseUrl = (
-        import.meta.env.VITE_API_URL || "http://localhost:5001"
-      ).replace(/\/$/, "");
-      const response = await fetch(`${apiBaseUrl}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const result = await response.json();
+      await logout();
 
-      if (!response.ok) {
-        throw new Error(result.message || "Unable to log in. Check your details and try again.");
+      if (firebaseEnabled) {
+        const auth = getFirebaseAuth();
+        try {
+          const credential = await signInWithEmailAndPassword(auth, email, password);
+          const idToken = await credential.user.getIdToken();
+          const syncRes = await apiRequest("/api/auth/firebase-sync", {
+            method: "POST",
+            token: idToken,
+            body: { mode: "login" },
+          });
+          saveAuth(syncRes.user, idToken, "firebase");
+        } catch (fbError) {
+          if (
+            fbError.code === "auth/invalid-credential" ||
+            fbError.code === "auth/user-not-found"
+          ) {
+            await signOut(auth).catch(() => {});
+            const result = await apiRequest("/api/auth/login", {
+              method: "POST",
+              body: { email, password },
+            });
+            if (result.token && result.user) {
+              saveAuth(result.user, result.token, "local");
+            }
+          } else {
+            throw fbError;
+          }
+        }
+      } else {
+        const result = await apiRequest("/api/auth/login", {
+          method: "POST",
+          body: { email, password },
+        });
+        if (result.token && result.user) {
+          saveAuth(result.user, result.token, "local");
+        }
       }
 
-      setSuccessMessage(result.message || "You are logged in successfully.");
-      form.reset();
+      setSuccessMessage("You are logged in successfully.");
+      navigate("/dashboard");
     } catch (error) {
-      setErrorMessage(
-        error instanceof TypeError
-          ? "Could not connect to the server. Please try again."
-          : error.message || "Unable to log in. Please try again.",
-      );
+      setErrorMessage(formatLoginError(error));
     } finally {
       setIsSubmitting(false);
     }
@@ -72,7 +119,12 @@ export default function Login() {
             />
           </div>
           <div className="login-field">
-            <label htmlFor="login-password">Password</label>
+            <div className="login-label-row">
+              <label htmlFor="login-password">Password</label>
+              <Link className="login-forgot-link" to="/forgot-password">
+                Forgot password?
+              </Link>
+            </div>
             <input
               id="login-password"
               type="password"

@@ -17,8 +17,12 @@ const notificationSchema = mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["booking", "payment", "review", "system"],
+      enum: ["booking", "payment", "review", "dispute", "system"],
       default: "system",
+    },
+    relatedBooking: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Booking",
     },
     isRead: {
       type: Boolean,

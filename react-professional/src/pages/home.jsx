@@ -1,156 +1,274 @@
-import { Link } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import Navbar from "../components/Navbar.jsx";
+import Footer from "../components/Footer.jsx";
+import {
+  ALL_PAKISTAN_DISTRICTS,
+  INITIAL_LAUNCH_AREA,
+} from "../data/pakistanLocations.js";
+import { apiRequest, CATEGORY_LABELS, formatPKR } from "../utils/api.js";
 import "./home.css";
 
-const equipmentTypes = [
-  "Land preparation",
-  "Sowing and planting",
-  "Crop care",
-  "Harvesting",
-  "Transport",
+const equipmentCategories = [
+  { key: "tractor", label: "Tractors & Land Prep" },
+  { key: "harvester", label: "Combine Harvesters" },
+  { key: "seeder", label: "Seed Drills & Planters" },
+  { key: "sprayer", label: "Crop Sprayers" },
+  { key: "water_pump", label: "Irrigation Pumps" },
 ];
 
 export default function Home() {
+  const navigate = useNavigate();
+  const [searchCategory, setSearchCategory] = useState("all");
+  const [searchDistrict, setSearchDistrict] = useState(
+    INITIAL_LAUNCH_AREA.district,
+  );
+  const [detecting, setDetecting] = useState(false);
+  const [featured, setFeatured] = useState([]);
+  const [loadingFeatured, setLoadingFeatured] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/api/equipment?limit=4")
+      .then((res) => {
+        if (active) setFeatured(res.equipment || []);
+      })
+      .catch(() => {
+        if (active) setFeatured([]);
+      })
+      .finally(() => {
+        if (active) setLoadingFeatured(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function handleQuickSearch(event) {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    if (searchCategory && searchCategory !== "all") {
+      params.set("category", searchCategory);
+    }
+    if (searchDistrict && searchDistrict !== "all") {
+      params.set("district", searchDistrict);
+    }
+    navigate(`/equipment${params.toString() ? `?${params.toString()}` : ""}`);
+  }
+
+  function handleNearMeGPS() {
+    if (!navigator.geolocation) {
+      navigate("/equipment");
+      return;
+    }
+    setDetecting(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const params = new URLSearchParams();
+        if (searchCategory !== "all") params.set("category", searchCategory);
+        params.set("lat", pos.coords.latitude.toFixed(6));
+        params.set("lng", pos.coords.longitude.toFixed(6));
+        params.set("radiusKm", "50");
+        params.set("sort", "nearest");
+        setDetecting(false);
+        navigate(`/equipment?${params.toString()}`);
+      },
+      () => {
+        setDetecting(false);
+        navigate("/equipment");
+      },
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  }
+
   return (
-    <main className="home-page">
-      <header className="home-header">
-        <Link className="home-wordmark" to="/" aria-label="Kissan Markaz home">
-          Kissan <span>Markaz</span>
-        </Link>
+    <div className="home-page">
+      <Navbar />
 
-        <nav className="home-nav" aria-label="Main navigation">
-          <a href="#equipment">Equipment</a>
-          <a href="#for-farmers">For farmers</a>
-          <a href="#for-owners">For owners</a>
-        </nav>
+      <main className="home-main">
+        <section className="home-hero" aria-labelledby="home-heading">
+          <div className="home-hero-copy">
+            <p className="home-hero-kicker">
+              Now live in Dera Ghazi Khan &amp; across Pakistan
+            </p>
+            <h1 id="home-heading">
+              Book reliable farm machinery when your field needs it.
+            </h1>
+            <p className="home-hero-lead">
+              Compare verified tractors, harvesters, seed drills, and operators
+              near your farm—with transparent daily, hourly, or per-acre rates.
+            </p>
+            <div className="home-hero-actions">
+              <Link className="home-primary-button" to="/equipment">
+                Browse machinery
+              </Link>
+              <Link className="home-secondary-link" to="/signup?role=owner">
+                List your equipment
+              </Link>
+            </div>
+          </div>
 
-        <div className="home-account-links">
-          <Link className="home-login-link" to="/login">
-            Log in
-          </Link>
-          <Link className="home-signup-link" to="/signup">
-            Create account
-          </Link>
-        </div>
-      </header>
+          <div className="home-hero-image">
+            <img
+              src="https://images.unsplash.com/photo-1527847263472-aa5338d178b8?auto=format&fit=crop&w=1400&q=85"
+              alt="Agricultural tractor working on farmland at golden hour"
+            />
+          </div>
+        </section>
 
-      <section className="home-hero" aria-labelledby="home-heading">
-        <div className="home-hero-copy">
-          <h1 id="home-heading">
-            Good farming needs the <span>right machine.</span>
-          </h1>
-          <p>
-            Find agricultural equipment to rent, or connect with farmers looking
-            for the machinery you have.
-          </p>
-          <div className="home-hero-actions">
-            <a className="home-primary-button" href="#equipment">
-              Explore equipment
-              <svg aria-hidden="true" viewBox="0 0 20 20">
-                <path d="M4.5 10h11m-4.5-4.5L15.5 10 11 14.5" />
-              </svg>
-            </a>
-            <Link className="home-secondary-link" to="/signup">
-              Join Kissan Markaz
+        <section className="home-search-bar" aria-label="Quick equipment search">
+          <form className="home-search-form" onSubmit={handleQuickSearch}>
+            <div className="home-search-field">
+              <label htmlFor="quick-category">Machine type</label>
+              <select
+                id="quick-category"
+                value={searchCategory}
+                onChange={(e) => setSearchCategory(e.target.value)}
+              >
+                <option value="all">All categories</option>
+                {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="home-search-field">
+              <label htmlFor="quick-district">District</label>
+              <select
+                id="quick-district"
+                value={searchDistrict}
+                onChange={(e) => setSearchDistrict(e.target.value)}
+              >
+                <option value="all">All Pakistan</option>
+                {ALL_PAKISTAN_DISTRICTS.map((d) => (
+                  <option key={`${d.province}-${d.name}`} value={d.name}>
+                    {d.name} ({d.province})
+                    {d.launchHub ? " — Launch Hub" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="home-search-btns">
+              <button type="submit" className="home-search-submit">
+                Search
+              </button>
+              <button
+                type="button"
+                className="home-gps-btn"
+                onClick={handleNearMeGPS}
+                disabled={detecting}
+              >
+                {detecting ? "Locating..." : "Near me (GPS)"}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section
+          className="home-equipment-section"
+          id="equipment"
+          aria-labelledby="equipment-heading"
+        >
+          <div className="home-section-heading">
+            <div>
+              <h2 id="equipment-heading">Browse by work</h2>
+              <p>
+                Choose the equipment category your land needs right now.
+              </p>
+            </div>
+            <Link className="home-text-link" to="/equipment">
+              View all listings &rarr;
             </Link>
           </div>
-          <p className="home-hero-note">
-            For farmers, equipment owners, and operators.
-          </p>
-        </div>
-        <div className="home-hero-image">
-          <img
-            src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1400&q=85"
-            alt="Green farmland stretching toward the horizon"
-          />
-          <p className="home-image-caption">
-            <span aria-hidden="true" />
-            Made for the work of the land
-          </p>
-        </div>
-      </section>
 
-      <section
-        className="home-equipment-section"
-        id="equipment"
-        aria-labelledby="equipment-heading"
-      >
-        <div className="home-section-heading">
-          <div>
-            <h2 id="equipment-heading">What does your field need?</h2>
+          <ul className="home-equipment-list">
+            {equipmentCategories.map((type) => (
+              <li key={type.key}>
+                <Link to={`/equipment?category=${type.key}`}>{type.label}</Link>
+              </li>
+            ))}
+          </ul>
+
+          {!loadingFeatured && featured.length > 0 && (
+            <div className="home-featured-block">
+              <h3 className="home-featured-title">Available machinery</h3>
+              <div className="home-featured-grid">
+                {featured.map((item) => (
+                  <Link
+                    key={item._id}
+                    to={`/equipment/${item._id}`}
+                    className="home-featured-card"
+                  >
+                    <div className="home-featured-img-wrap">
+                      {item.images?.[0] ? (
+                        <img src={item.images[0]} alt={item.name} />
+                      ) : (
+                        <div className="home-featured-placeholder">
+                          {CATEGORY_LABELS[item.category] || "Machinery"}
+                        </div>
+                      )}
+                    </div>
+                    <div className="home-featured-body">
+                      <span className="home-featured-cat">
+                        {CATEGORY_LABELS[item.category] || item.category}
+                      </span>
+                      <h4>{item.name}</h4>
+                      <p className="home-featured-loc">
+                        {item.district || item.location}
+                        {item.owner?.name ? ` · ${item.owner.name}` : ""}
+                      </p>
+                      <p className="home-featured-price">
+                        {item.pricePerDay
+                          ? `${formatPKR(item.pricePerDay)} / day`
+                          : item.pricePerHour
+                            ? `${formatPKR(item.pricePerHour)} / hour`
+                            : `${formatPKR(item.pricePerAcre)} / acre`}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className="home-join-section" id="join">
+          <div className="home-join-intro">
+            <h2>Built for farmers and machinery owners.</h2>
             <p>
-              Start with the work at hand. Kissan Markaz brings farmers and
-              equipment providers together.
+              Verified accounts, real availability calendars, and clear booking
+              records from request to completion.
             </p>
           </div>
-          <Link className="home-text-link" to="/signup">
-            Get started
-            <svg aria-hidden="true" viewBox="0 0 20 20">
-              <path d="M4.5 10h11m-4.5-4.5L15.5 10 11 14.5" />
-            </svg>
-          </Link>
-        </div>
+          <div className="home-join-options">
+            <article id="for-farmers">
+              <h3>For farmers</h3>
+              <p>
+                Search available machines near your chak or tehsil, check exact
+                estimates, and book without middlemen.
+              </p>
+              <Link to="/signup?role=farmer">
+                Create farmer account &rarr;
+              </Link>
+            </article>
+            <article id="for-owners">
+              <h3>For owners &amp; operators</h3>
+              <p>
+                Upload your machinery photos and verification documents, set your
+                rates, and manage bookings in one place.
+              </p>
+              <Link to="/signup?role=owner">
+                Register as provider &rarr;
+              </Link>
+            </article>
+          </div>
+        </section>
+      </main>
 
-        <ul className="home-equipment-list">
-          {equipmentTypes.map((type) => (
-            <li key={type}>
-              <span>{type}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="home-inventory-note">
-          Equipment types shown as a starting point. Listings depend on
-          participating providers.
-        </p>
-      </section>
-
-      <section className="home-join-section" id="join">
-        <div className="home-join-intro">
-          <h2>A marketplace for both sides of the field.</h2>
-          <p>
-            Whether you need a machine for your farm or have equipment to offer,
-            there’s a place for you at Kissan Markaz.
-          </p>
-        </div>
-        <div className="home-join-options">
-          <article id="for-farmers">
-            <h3>Looking for equipment?</h3>
-            <p>
-              Create a farmer account to get started finding machinery for
-              your work.
-            </p>
-            <Link to="/signup?role=farmer">
-              Join as a farmer
-              <svg aria-hidden="true" viewBox="0 0 20 20">
-                <path d="M4.5 10h11m-4.5-4.5L15.5 10 11 14.5" />
-              </svg>
-            </Link>
-          </article>
-          <article id="for-owners">
-            <h3>Have equipment to offer?</h3>
-            <p>
-              Sign up as an owner or operator and connect with farmers seeking
-              machinery.
-            </p>
-            <Link to="/signup?role=owner">
-              Join as a provider
-              <svg aria-hidden="true" viewBox="0 0 20 20">
-                <path d="M4.5 10h11m-4.5-4.5L15.5 10 11 14.5" />
-              </svg>
-            </Link>
-          </article>
-        </div>
-      </section>
-
-      <footer className="home-footer">
-        <Link className="home-wordmark" to="/">
-          Kissan <span>Markaz</span>
-        </Link>
-        <p>Connecting farmers with the equipment they need.</p>
-        <div>
-          <Link to="/login">Log in</Link>
-          <Link to="/signup">Create account</Link>
-        </div>
-      </footer>
-    </main>
+      <Footer />
+    </div>
   );
 }

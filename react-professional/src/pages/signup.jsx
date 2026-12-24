@@ -1,13 +1,62 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signOut,
+  updateProfile,
+} from "firebase/auth";
+import LocationPicker from "../components/LocationPicker.jsx";
+import { useAuth } from "../context/useAuth.js";
+import {
+  getFirebaseAuth,
+  isFirebaseClientReady,
+} from "../config/firebase.js";
+import { INITIAL_LAUNCH_AREA } from "../data/pakistanLocations.js";
+import { apiRequest } from "../utils/api.js";
 import "./signup.css";
+
+function formatSignupError(error) {
+  if (error?.code === "auth/email-already-in-use") {
+    return "An account with this email already exists. Please log in instead.";
+  }
+  if (error?.code === "auth/weak-password") {
+    return "Password must be at least 6 characters.";
+  }
+  if (error?.code === "auth/invalid-email") {
+    return "Please enter a valid email address.";
+  }
+  if (error instanceof TypeError) {
+    return "Could not connect to the server. Please try again.";
+  }
+  return error?.message || "Unable to create your account.";
+}
 
 export default function Signup() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { saveAuth, logout } = useAuth();
+  const firebaseEnabled = isFirebaseClientReady();
+
   const requestedRole = new URLSearchParams(location.search).get("role");
-  const selectedRole = ["farmer", "owner", "operator"].includes(requestedRole)
+  const initialRole = ["farmer", "owner", "operator"].includes(requestedRole)
     ? requestedRole
     : "farmer";
+
+  const [roleState, setRoleState] = useState({
+    search: location.search,
+    value: initialRole,
+  });
+  const role = roleState.search === location.search ? roleState.value : initialRole;
+
+  const [geoLocation, setGeoLocation] = useState({
+    province: INITIAL_LAUNCH_AREA.province,
+    district: INITIAL_LAUNCH_AREA.district,
+    tehsil: "",
+    lat: INITIAL_LAUNCH_AREA.coordinates.lat,
+    lng: INITIAL_LAUNCH_AREA.coordinates.lng,
+  });
+
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -19,55 +68,74 @@ export default function Signup() {
 
     const form = event.currentTarget;
     const formData = new FormData(form);
-    const latitude = String(formData.get("latitude") ?? "").trim();
-    const longitude = String(formData.get("longitude") ?? "").trim();
-
-    if (Boolean(latitude) !== Boolean(longitude)) {
-      setErrorMessage("Enter both latitude and longitude, or leave both blank.");
-      return;
-    }
+    const name = String(formData.get("name") ?? "").trim();
+    const email = String(formData.get("email") ?? "").trim().toLowerCase();
+    const password = String(formData.get("password") ?? "");
+    const phone = String(formData.get("phone") ?? "").trim();
+    const address = String(formData.get("address") ?? "").trim();
+    const chosenRole = String(formData.get("role") ?? role);
 
     const payload = {
-      name: String(formData.get("name") ?? "").trim(),
-      email: String(formData.get("email") ?? "").trim(),
-      password: String(formData.get("password") ?? ""),
-      phone: String(formData.get("phone") ?? "").trim(),
-      role: String(formData.get("role") ?? "farmer"),
-      address: String(formData.get("address") ?? "").trim(),
-      ...(latitude && longitude
-        ? {
-            location: {
-              type: "Point",
-              coordinates: [Number(longitude), Number(latitude)],
-            },
-          }
-        : {}),
+      name,
+      email,
+      password,
+      phone,
+      role: chosenRole,
+      mode: "signup",
+      province: geoLocation.province,
+      district: geoLocation.district,
+      tehsil: geoLocation.tehsil,
+      address:
+        address ||
+        [geoLocation.tehsil, geoLocation.district, geoLocation.province]
+          .filter(Boolean)
+          .join(", "),
+      location: {
+        type: "Point",
+        coordinates: [Number(geoLocation.lng), Number(geoLocation.lat)],
+      },
     };
 
     setIsSubmitting(true);
     try {
-      const apiBaseUrl = (
-        import.meta.env.VITE_API_URL || "http://localhost:5001"
-      ).replace(/\/$/, "");
-      const response = await fetch(`${apiBaseUrl}/api/auth/signup`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const result = await response.json();
+      await logout();
 
-      if (!response.ok) {
-        throw new Error(result.message || "Unable to create your account.");
+      if (firebaseEnabled) {
+        const auth = getFirebaseAuth();
+        const credential = await createUserWithEmailAndPassword(
+          auth,
+          email,
+          password,
+        );
+        await updateProfile(credential.user, { displayName: name });
+        await sendEmailVerification(credential.user).catch(() => {});
+        const idToken = await credential.user.getIdToken();
+
+        try {
+          const syncRes = await apiRequest("/api/auth/firebase-sync", {
+            method: "POST",
+            token: idToken,
+            body: payload,
+          });
+          saveAuth(syncRes.user, idToken, "firebase");
+        } catch (syncError) {
+          await credential.user.delete().catch(() => signOut(auth).catch(() => {}));
+          throw syncError;
+        }
+      } else {
+        const result = await apiRequest("/api/auth/signup", {
+          method: "POST",
+          body: payload,
+        });
+        if (result.token && result.user) {
+          saveAuth(result.user, result.token, "local");
+        }
       }
 
-      setSuccessMessage(result.message || "Account created successfully.");
-      form.reset();
+      setSuccessMessage("Account created successfully.");
+      navigate("/dashboard");
     } catch (error) {
-      setErrorMessage(
-        error instanceof TypeError
-          ? "Could not connect to the server. Please try again."
-          : error.message || "Unable to create your account.",
-      );
+      setErrorMessage(formatSignupError(error));
     } finally {
       setIsSubmitting(false);
     }
@@ -76,11 +144,13 @@ export default function Signup() {
   return (
     <main className="signup-page">
       <section className="signup-container">
+        <Link className="signup-wordmark" to="/">
+          Kissan <span>Markaz</span>
+        </Link>
         <header className="signup-header">
-          <p className="signup-eyebrow">GET STARTED</p>
-          <h1>Create Account</h1>
+          <h1>Create your account</h1>
           <p className="signup-subtitle">
-            Enter your details to create your account.
+            Launching in Dera Ghazi Khan and serving farmers, machinery owners, and operators across Pakistan.
           </p>
         </header>
 
@@ -116,8 +186,9 @@ export default function Signup() {
                 id="password"
                 type="password"
                 name="password"
-                placeholder="Create a password"
+                placeholder="Create a password (min 6 characters)"
                 autoComplete="new-password"
+                minLength={6}
                 required
               />
             </div>
@@ -128,65 +199,47 @@ export default function Signup() {
                 id="phone"
                 type="tel"
                 name="phone"
-                placeholder="Enter phone number"
+                placeholder="03XX-XXXXXXX"
                 autoComplete="tel"
               />
             </div>
 
             <div className="signup-field signup-field-full">
               <label htmlFor="role">Account Role</label>
-              <select id="role" name="role" defaultValue={selectedRole} required>
-                <option value="farmer">Farmer</option>
-                <option value="owner">Owner</option>
-                <option value="operator">Operator</option>
+              <select
+                id="role"
+                name="role"
+                value={role}
+                onChange={(e) =>
+                  setRoleState({ search: location.search, value: e.target.value })
+                }
+                required
+              >
+                <option value="farmer">Farmer (Rent machinery for my farm)</option>
+                <option value="owner">Equipment Owner (List &amp; rent out machinery)</option>
+                <option value="operator">Skilled Operator (Offer driving &amp; field operation)</option>
               </select>
             </div>
 
             <div className="signup-field signup-field-full">
-              <label htmlFor="address">Address</label>
+              <LocationPicker
+                value={geoLocation}
+                onChange={setGeoLocation}
+                compact
+                title="Your Farm / Hub Location (Live GPS)"
+              />
+            </div>
+
+            <div className="signup-field signup-field-full">
+              <label htmlFor="address">Detailed Address / Landmark (Optional)</label>
               <textarea
                 id="address"
                 name="address"
-                placeholder="Enter your address"
-                rows="3"
+                placeholder="Chak, Mouza, or road near Dera Ghazi Khan..."
+                rows="2"
               />
             </div>
           </div>
-
-          <fieldset className="signup-location">
-            <legend>Location Coordinates (Optional)</legend>
-            <p className="signup-location-help">
-              Enter latitude and longitude in decimal degrees if you have them.
-            </p>
-
-            <div className="signup-form-grid">
-              <div className="signup-field">
-                <label htmlFor="latitude">Latitude</label>
-                <input
-                  id="latitude"
-                  type="number"
-                  name="latitude"
-                  min="-90"
-                  max="90"
-                  step="any"
-                  placeholder="e.g. 30.6682"
-                />
-              </div>
-
-              <div className="signup-field">
-                <label htmlFor="longitude">Longitude</label>
-                <input
-                  id="longitude"
-                  type="number"
-                  name="longitude"
-                  min="-180"
-                  max="180"
-                  step="any"
-                  placeholder="e.g. 73.1114"
-                />
-              </div>
-            </div>
-          </fieldset>
 
           {errorMessage && (
             <p className="signup-feedback signup-feedback-error" role="alert">

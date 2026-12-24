@@ -3,14 +3,14 @@ import cors from "cors";
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 
-// Load env vars FIRST before any other imports that may use them
+// Load env vars first before other imports that may use them
 dotenv.config({ path: fileURLToPath(new URL("./.env", import.meta.url)) });
 
 import connectdb from "./config/db.js";
-import http, { createServer } from "http";
-import { Server } from "socket.io";
+import { UPLOADS_DIR } from "./controllers/Upload/uploadController.js";
 import authRoute from "./routes/Auth/authRoutes.js";
-import authReview from "./routes/Review/Review.js";
+import userRoute from "./routes/Auth/userRoutes.js";
+import reviewRoute from "./routes/Review/Review.js";
 import availabilityRoute from "./routes/Availability/availabilityRoutes.js";
 import bookingRoute from "./routes/Booking/bookingRoutes.js";
 import paymentRoute from "./routes/Payment/paymentRoutes.js";
@@ -20,25 +20,45 @@ import maintenanceRecordRoute from "./routes/MaintenanceRecord/maintenanceRecord
 import auditLogRoute from "./routes/AuditLog/auditLogRoutes.js";
 import equipmentRoute from "./routes/Equipment/equipmentRoutes.js";
 import disputeRoute from "./routes/Dispute/disputeRoutes.js";
-import getUser from "./routes/Auth/userRoutes.js";
+import adminRoute from "./routes/Admin/adminRoutes.js";
+import uploadRoute from "./routes/Upload/uploadRoutes.js";
 
 const app = express();
+app.set("trust proxy", 1);
 
-app.use(cors({
-    origin: [],
-    method : ["GET", "POST", "PUT","DELETE"],
-    credentials :true
-}
-));
+const clientUrls = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((u) => u.trim())
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(
+  new Set([
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://kissanmarkaz-website.web.app",
+    "https://kissanmarkaz-website.firebaseapp.com",
+    ...clientUrls,
+  ]),
+);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("CORS origin not allowed"));
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    credentials: true,
+  }),
+);
 app.use(express.json());
-
-// app.use((req,res,next)=>{
-//     console.log("hello from middleware");
-//     next();
-// }) //in order to use middleware we use  app.use ..expression.json() is a built-in middleware function in Express. It parses incoming requests with JSON payloads and is based on body-parser. This middleware is available in Express v4.16.0 onwards.
+app.use("/uploads", express.static(UPLOADS_DIR));
 
 app.use("/api/auth", authRoute);
-app.use("/api/review", authReview);
+app.use("/api/getUser", userRoute);
+app.use("/api/review", reviewRoute);
 app.use("/api/availability", availabilityRoute);
 app.use("/api/booking", bookingRoute);
 app.use("/api/payment", paymentRoute);
@@ -48,72 +68,33 @@ app.use("/api/maintenance-record", maintenanceRecordRoute);
 app.use("/api/audit-log", auditLogRoute);
 app.use("/api/equipment", equipmentRoute);
 app.use("/api/dispute", disputeRoute);
-app.use("/api/getUser", getUser);
+app.use("/api/admin", adminRoute);
+app.use("/api/upload", uploadRoute);
 
+app.get("/", (req, res) => {
+  res.status(200).json({ message: "Kissan Markaz API is running" });
+});
 
-
-// very basic method
-app.get("/", (req, res) => res.status(200).send("Welcome to the Home Page!"));
-
-const server = http.createServer(app);
-
-const io =new Server(server,{ //Initialize Socket.IO
-  cors:{
-    origin: "*",
-    methods: ["GET", "POST"]
-  }
-})
-
-const onlineUsers =  {};
-
-
-io.on("connection",(socket)=>{ //Detects whenever a new user connects to the chat..
-console.log("new user connected");
-console.log(socket.id);
-
-socket.on("user_joinied",(username)=>{ //Waits for the frontend to send a username.
-  onlineUsers[socket.id] = username;
-  console.log(`${username} joined the chat`);
-
-
-  io.emit("user_joined", { //io.emit() sends information to all connected users.
-    message: `${username} joined the chat`,
-    onlineUsers: Object.values(onlineUsers)
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    ok: true,
+    service: "kissan-markaz-api",
+    uptimeSeconds: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
   });
 });
 
-socket.on("send_message", (data) =>{ //Waits for a user to send a message from the frontend.
-  console.log("message recieved");
-
-
-  io.emit("receive_message", { //Sends the message to all connected users.
-    username: data.username,
-    message: data.message,
-    time: new Date().toLocaleTimeString()
+// Centralized error handler (handles Multer upload errors & unexpected issues)
+app.use((err, _req, res, _next) => {
+  console.error("Server error:", err.message);
+  return res.status(400).json({
+    message: err.message || "Unexpected server error",
   });
 });
 
-
-socket.on("disconnect", (socket) => { //Detects when a user closes the chat or disconnects.
-  const username = onlineUsers[socket.id];
-  delete onlineUsers[socket.id];
-  console.log(`${username} disconnected`);
-
-
-  io.emit("user_left", {
-    message: `${username} left the chat`,
-    onlineUsers: Object.values(onlineUsers)
-  });
-});
-
-
-
-});
 connectdb();
 
-server.listen(5001, () => {
-  console.log("server is running on port 5001");
+const PORT = process.env.PORT || 5001;
+app.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT}`);
 });
-
-
-

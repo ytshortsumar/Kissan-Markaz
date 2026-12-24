@@ -1,0 +1,119 @@
+.km-loc-picker {
+  padding: 16px;
+  border: 1px solid #dce9df;
+  border-radius: 12px;
+  background: #f8fcf8;
+  display: grid;
+  gap: 14px;
+}
+
+.km-loc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.km-loc-head strong {
+  color: #183c28;
+  font-size: 14px;
+}
+
+.km-loc-head p {
+  margin: 4px 0 0;
+  color: #596c5e;
+  font-size: 12px;
+}
+
+.km-gps-btn {
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #183c28;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.km-gps-btn:hover:not(:disabled) {
+  background: #27834b;
+}
+
+.km-gps-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.km-loc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.km-loc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.km-loc-field label {
+  color: #2c4435;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.km-loc-field input,
+.km-loc-field select {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #d5e1d8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #24382b;
+  font-size: 13px;
+}
+
+.km-loc-status {
+  margin: 0;
+  color: #216b38;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.km-loc-map {
+  width: 100%;
+  height: 220px;
+  border-radius: 10px;
+  border: 1px solid #d5e1d8;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.km-loc-compact .km-loc-map {
+  height: 180px;
+}
+
+.km-map-pin-wrap {
+  background: transparent;
+  border: 0;
+}
+
+.km-map-pin {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50% 50% 50% 0;
+  background: #27834b;
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+  transform: rotate(-45deg);
+}
+
+@media (max-width: 640px) {
+  .km-loc-grid {
+    grid-template-columns: 1fr;
+  }
+}

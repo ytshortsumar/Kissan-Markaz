@@ -1,0 +1,41 @@
+.km-footer-wrap {
+  width: 100%;
+  margin-top: 48px;
+  border-top: 1px solid var(--km-border, #e1e6e0);
+  background: #ffffff;
+}
+
+.km-footer {
+  width: min(100%, 1240px);
+  margin-inline: auto;
+  padding: 28px clamp(16px, 4vw, 32px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.km-footer p {
+  margin: 6px 0 0;
+  color: #5c6a61;
+  font-size: 13px;
+}
+
+.km-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+}
+
+.km-footer-links a {
+  color: #46544b;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.km-footer-links a:hover {
+  color: #163624;
+  text-decoration: underline;
+}

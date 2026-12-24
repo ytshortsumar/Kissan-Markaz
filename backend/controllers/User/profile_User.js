@@ -1,0 +1,95 @@
+import User from "../../models/User.js";
+
+export const getMe = async (req, res) => {
+  const populated = await User.findById(req.user._id)
+    .select("-password")
+    .populate("favorites", "name category location pricePerDay pricePerHour images");
+  return res.status(200).json({
+    user: populated,
+  });
+};
+
+export const updateMe = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const simpleFields = [
+      "name",
+      "phone",
+      "whatsappNumber",
+      "fatherOrBusinessName",
+      "profilePhoto",
+      "province",
+      "district",
+      "tehsil",
+      "address",
+      "preferredLanguage",
+      "cnicNumber",
+      "cnicFrontImage",
+      "cnicBackImage",
+    ];
+
+    for (const field of simpleFields) {
+      if (req.body[field] !== undefined) {
+        user[field] =
+          typeof req.body[field] === "string"
+            ? req.body[field].trim()
+            : req.body[field];
+      }
+    }
+
+    if (req.body.location !== undefined) {
+      user.location = req.body.location;
+    }
+
+    if (req.body.farmDetails !== undefined) {
+      user.farmDetails = {
+        ...(user.farmDetails?.toObject?.() || user.farmDetails || {}),
+        ...req.body.farmDetails,
+      };
+    }
+
+    if (req.body.ownerBusinessDetails !== undefined) {
+      user.ownerBusinessDetails = {
+        ...(user.ownerBusinessDetails?.toObject?.() ||
+          user.ownerBusinessDetails ||
+          {}),
+        ...req.body.ownerBusinessDetails,
+      };
+    }
+
+    if (req.body.submitKyc) {
+      if (!user.cnicNumber || !user.cnicFrontImage || !user.cnicBackImage) {
+        return res.status(400).json({
+          message:
+            "CNIC number, CNIC front photo, and CNIC back photo are required to submit verification",
+        });
+      }
+      user.kycStatus = "pending";
+      user.kycSubmittedAt = new Date();
+      user.kycReviewNote = "";
+    }
+
+    await user.save();
+
+    const populated = await User.findById(user._id)
+      .select("-password")
+      .populate("favorites", "name category location pricePerDay pricePerHour images");
+
+    return res.status(200).json({
+      message: req.body.submitKyc
+        ? "Verification documents submitted for Admin review"
+        : "Profile Updated Successfully",
+      user: populated,
+    });
+  } catch (error) {
+    console.error("Update profile error:", error);
+
+    return res.status(400).json({
+      message: error.message || "Unable to update profile",
+    });
+  }
+};

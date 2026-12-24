@@ -19,6 +19,10 @@ const availabilitySchema = mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    reason: {
+      type: String,
+      trim: true,
+    },
   },
   {
     timestamps: true,
