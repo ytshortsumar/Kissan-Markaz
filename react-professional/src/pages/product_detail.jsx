@@ -293,13 +293,15 @@ export default function ProductDetails() {
                         {equipment.fuelIncluded ? "Fuel included" : "Fuel separate"}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      className="pd-save-btn"
-                      onClick={handleToggleFavorite}
-                    >
-                      {isSaved ? "Saved in Favorites" : "Save Machine"}
-                    </button>
+                    {(!isAuthenticated || user?.role === "farmer") && (
+                      <button
+                        type="button"
+                        className="pd-save-btn"
+                        onClick={handleToggleFavorite}
+                      >
+                        {isSaved ? "Saved in Favorites" : "Save Machine"}
+                      </button>
+                    )}
                   </div>
 
                   <h1>{equipment.name}</h1>
@@ -510,6 +512,17 @@ export default function ProductDetails() {
                 <div className="pd-feedback pd-feedback-info">
                   This is your own listing. Manage incoming requests in your{" "}
                   <Link to="/dashboard">Dashboard</Link>.
+                </div>
+              ) : isAuthenticated && user?.role !== "farmer" ? (
+                <div className="pd-feedback pd-feedback-info">
+                  Only <strong>Farmer</strong> accounts can book machinery. Your{" "}
+                  <strong>{user?.role}</strong> account is restricted to{" "}
+                  {user?.role === "owner"
+                    ? "managing your equipment fleet and incoming booking requests"
+                    : user?.role === "operator"
+                      ? "managing your operator profile and assigned jobs"
+                      : "platform moderation"}
+                  . Open your <Link to="/dashboard">Dashboard</Link>.
                 </div>
               ) : submittedBooking ? (
                 <SubmittedBanner

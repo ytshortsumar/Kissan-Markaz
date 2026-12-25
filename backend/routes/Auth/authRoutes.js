@@ -6,7 +6,7 @@ import {
   firebaseSync,
   toggleFavorite,
 } from "../../controllers/User/firebase_User.js";
-import { protect } from "../../middleware/authMiddleware.js";
+import { protect, authorizeRoles } from "../../middleware/authMiddleware.js";
 import { createRateLimiter } from "../../middleware/rateLimitMiddleware.js";
 
 const router = express.Router();
@@ -22,6 +22,6 @@ router.post("/login", authLimiter, LoginUser);
 router.post("/firebase-sync", authLimiter, firebaseSync);
 router.get("/me", protect, getMe);
 router.patch("/me", protect, updateMe);
-router.patch("/favorites/:equipmentId", protect, toggleFavorite);
+router.patch("/favorites/:equipmentId", protect, authorizeRoles("farmer"), toggleFavorite);
 
 export default router;

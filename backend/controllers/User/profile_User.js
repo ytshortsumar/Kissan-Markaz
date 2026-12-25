@@ -58,14 +58,14 @@ export const updateMe = async (req, res) => {
       user.location = req.body.location;
     }
 
-    if (req.body.farmDetails !== undefined) {
+    if (req.body.farmDetails !== undefined && user.role === "farmer") {
       user.farmDetails = {
         ...(user.farmDetails?.toObject?.() || user.farmDetails || {}),
         ...req.body.farmDetails,
       };
     }
 
-    if (req.body.ownerBusinessDetails !== undefined) {
+    if (req.body.ownerBusinessDetails !== undefined && user.role === "owner") {
       user.ownerBusinessDetails = {
         ...(user.ownerBusinessDetails?.toObject?.() ||
           user.ownerBusinessDetails ||

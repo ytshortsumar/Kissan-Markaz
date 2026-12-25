@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import Navbar from "../components/Navbar.jsx";
 import Footer from "../components/Footer.jsx";
+import { useAuth } from "../context/useAuth.js";
 import {
   ALL_PAKISTAN_DISTRICTS,
   INITIAL_LAUNCH_AREA,
@@ -19,6 +20,7 @@ const equipmentCategories = [
 
 export default function Home() {
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
   const [searchCategory, setSearchCategory] = useState("all");
   const [searchDistrict, setSearchDistrict] = useState(
     INITIAL_LAUNCH_AREA.district,
@@ -102,9 +104,15 @@ export default function Home() {
               <Link className="home-primary-button" to="/equipment">
                 Browse machinery
               </Link>
-              <Link className="home-secondary-link" to="/signup?role=owner">
-                List your equipment
-              </Link>
+              {isAuthenticated ? (
+                <Link className="home-secondary-link" to="/dashboard">
+                  {user?.role === "owner" ? "Manage my equipment" : "Open my dashboard"}
+                </Link>
+              ) : (
+                <Link className="home-secondary-link" to="/signup?role=owner">
+                  List your equipment
+                </Link>
+              )}
             </div>
           </div>
 

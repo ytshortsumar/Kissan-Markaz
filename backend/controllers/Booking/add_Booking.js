@@ -89,6 +89,12 @@ export const addBooking = async (req, res) => {
   }
 
   try {
+    if (req.user.role !== "farmer") {
+      return res.status(403).json({
+        message: "Only farmer accounts can request equipment bookings",
+      });
+    }
+
     const farmer = req.user._id;
     const equipmentId = req.body.equipment;
     const operatorId = req.body.operator || undefined;

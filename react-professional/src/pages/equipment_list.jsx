@@ -431,7 +431,7 @@ export default function EquipmentList() {
                         {CATEGORY_LABELS[item.category] || "Machinery"}
                       </div>
                     )}
-                    {isAuthenticated && (
+                    {isAuthenticated && user?.role === "farmer" && (
                       <button
                         type="button"
                         className={`eq-fav-btn ${isFav ? "is-saved" : ""}`}
@@ -502,7 +502,9 @@ export default function EquipmentList() {
                     </div>
 
                     <Link to={`/equipment/${item._id}`} className="eq-card-link">
-                      View details &amp; book
+                      {!isAuthenticated || user?.role === "farmer"
+                        ? "View details & book"
+                        : "View machine details"}
                     </Link>
                   </div>
                 </article>

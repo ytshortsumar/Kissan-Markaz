@@ -9,7 +9,7 @@ import {
   addBookingEvidence,
   assignBookingOperator,
 } from "../../controllers/Booking/update_Booking.js";
-import { protect } from "../../middleware/authMiddleware.js";
+import { protect, authorizeRoles } from "../../middleware/authMiddleware.js";
 import { createRateLimiter } from "../../middleware/rateLimitMiddleware.js";
 
 const router = express.Router();
@@ -23,12 +23,12 @@ const bookingSubmitLimiter = createRateLimiter({
 });
 
 router.post("/quote", quoteBooking);
-router.post("/add_booking", protect, bookingSubmitLimiter, addBooking);
-router.post("/", protect, bookingSubmitLimiter, addBooking);
+router.post("/add_booking", protect, authorizeRoles("farmer"), bookingSubmitLimiter, addBooking);
+router.post("/", protect, authorizeRoles("farmer"), bookingSubmitLimiter, addBooking);
 router.get("/mine", protect, getMyBookings);
 router.get("/:id", protect, getBookingById);
 router.patch("/:id/status", protect, updateBookingStatus);
-router.patch("/:id/operator", protect, assignBookingOperator);
+router.patch("/:id/operator", protect, authorizeRoles("owner", "admin"), assignBookingOperator);
 router.patch("/:id/evidence", protect, addBookingEvidence);
 
 export default router;
