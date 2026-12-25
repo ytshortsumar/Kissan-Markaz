@@ -427,57 +427,84 @@
 }
 
 /* Regional Coverage Grid */
-.home-coverage-note {
-  font-size: 13px;
-  font-weight: 600;
+.home-coverage-badge {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #e9f1e7;
+  color: var(--km-forest);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.home-empty-note {
+  margin: 0;
   color: var(--km-muted);
+  font-size: 14px;
+}
+
+.home-empty-note a {
+  color: var(--km-green);
+  font-weight: 700;
 }
 
 .home-division-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--km-border-strong);
-  border-left: 1px solid var(--km-border-strong);
+  gap: 14px;
 }
 
 .home-division-item {
+  display: flex;
+  flex-direction: column;
   padding: 18px 20px;
-  border-right: 1px solid var(--km-border-strong);
-  border-bottom: 1px solid var(--km-border-strong);
+  border: 1px solid var(--km-border-strong);
+  border-radius: 8px;
+  background: #ffffff;
   text-decoration: none;
   color: inherit;
-  transition: background-color 150ms ease;
+  transition: border-color 150ms ease, transform 150ms ease;
 }
 
 .home-division-item:hover {
-  background: #f3efe6;
+  border-color: var(--km-green);
+  transform: translateY(-2px);
 }
 
 .home-division-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .home-division-top strong {
   color: var(--km-forest);
-  font-size: 16px;
+  font-size: 17px;
 }
 
-.home-live-dot {
+.home-live-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e6f5ea;
   font-size: 11px;
   font-weight: 700;
-  color: var(--km-green);
+  color: #1f6d3d;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
 }
 
 .home-division-item p {
-  margin: 0;
+  margin: 0 0 12px;
   font-size: 13px;
   color: var(--km-muted);
   line-height: 1.5;
+  flex: 1;
+}
+
+.home-division-cta {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--km-green);
 }
 
 /* Full-Bleed Dark Band (Replaces Grey Box + 2 White Boxes) */

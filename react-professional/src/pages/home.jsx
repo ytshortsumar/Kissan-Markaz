@@ -12,13 +12,12 @@ import { apiRequest, CATEGORY_LABELS, formatPKR } from "../utils/api.js";
 import { usePageSeo } from "../utils/useSeo.js";
 import "./home.css";
 
-const equipmentCategories = [
-  { num: "01", key: "tractor", label: "Tractors & Land Prep", sub: "Deep plowing & haulage" },
-  { num: "02", key: "harvester", label: "Combine Harvesters", sub: "Wheat, rice & grain" },
-  { num: "03", key: "seeder", label: "Seed Drills & Planters", sub: "Precision row seeding" },
-  { num: "04", key: "sprayer", label: "Crop Sprayers", sub: "Uniform boom coverage" },
-  { num: "05", key: "water_pump", label: "Irrigation Pumps", sub: "Solar & diesel water flow" },
-];
+function formatCleanTehsils(tehsils = []) {
+  return tehsils
+    .map((t) => String(t).replace(/\s*\([^)]*\)/g, "").trim())
+    .filter(Boolean)
+    .join(", ");
+}
 
 export default function Home() {
   const navigate = useNavigate();
@@ -29,23 +28,26 @@ export default function Home() {
   );
   const [detecting, setDetecting] = useState(false);
   const [featured, setFeatured] = useState([]);
+  const [operators, setOperators] = useState([]);
   const [loadingFeatured, setLoadingFeatured] = useState(true);
 
   usePageSeo({
-    title: "Kissan Markaz — Farm Machinery Rental in Dera Ghazi Khan Division",
+    title: "Kissan Markaz — Farm Machinery & Operators in Dera Ghazi Khan Division",
     description:
-      "Rent verified tractors, combine harvesters, seed drills, sprayers, and operators across Dera Ghazi Khan, Taunsa, Muzaffargarh, Kot Addu, Layyah, and Rajanpur with a transparent 1% fee.",
+      "Rent verified tractors, combine harvesters, seed drills, sprayers, and skilled operators across Dera Ghazi Khan, Taunsa, Muzaffargarh, Kot Addu, Layyah, and Rajanpur.",
     canonicalPath: "/",
   });
 
   useEffect(() => {
     let active = true;
-    apiRequest("/api/equipment?limit=4")
-      .then((res) => {
-        if (active) setFeatured(res.equipment || []);
-      })
-      .catch(() => {
-        if (active) setFeatured([]);
+    Promise.all([
+      apiRequest("/api/equipment?limit=4").catch(() => ({ equipment: [] })),
+      apiRequest("/api/operator").catch(() => ({ operators: [] })),
+    ])
+      .then(([eqRes, opRes]) => {
+        if (!active) return;
+        setFeatured(eqRes.equipment || []);
+        setOperators((opRes.operators || []).slice(0, 4));
       })
       .finally(() => {
         if (active) setLoadingFeatured(false);
@@ -106,9 +108,8 @@ export default function Home() {
               Book reliable farm machinery when your field needs it.
             </h1>
             <p className="home-hero-lead">
-              Direct rentals from CNIC-verified machinery owners across Dera Ghazi Khan,
-              Taunsa, Muzaffargarh, Kot Addu, Layyah, and Rajanpur — transparent daily,
-              hourly, or per-acre rates with just a 1% platform fee.
+              Rent verified tractors, harvesters, and sprayers — or hire skilled machinery
+              operators separately across Dera Ghazi Khan Division with transparent local rates.
             </p>
             <div className="home-hero-actions">
               <Link className="home-primary-button" to="/equipment">
@@ -126,16 +127,16 @@ export default function Home() {
 
             <dl className="home-hero-stats">
               <div>
-                <dt>Platform Commission</dt>
-                <dd>1% Only</dd>
+                <dt>Separate Choice</dt>
+                <dd>Machinery or Operator</dd>
               </div>
               <div>
-                <dt>Active Coverage</dt>
-                <dd>6 Districts</dd>
+                <dt>Clear Pricing</dt>
+                <dd>Day, Hour or Acre</dd>
               </div>
               <div>
-                <dt>Provider Check</dt>
-                <dd>CNIC &amp; Docs</dd>
+                <dt>Local Dispatch</dt>
+                <dd>Tehsil &amp; Live GPS</dd>
               </div>
             </dl>
           </div>
@@ -148,7 +149,7 @@ export default function Home() {
               />
             </div>
             <figcaption className="home-hero-caption">
-              Indus Basin Mechanization — Verified hubs across DG Khan Division
+              Verified agricultural hubs and skilled operators across DG Khan Division
             </figcaption>
           </figure>
         </section>
@@ -214,35 +215,23 @@ export default function Home() {
           id="equipment"
           aria-labelledby="equipment-heading"
         >
-          <div className="home-section-heading">
-            <div>
-              <p className="home-eyebrow">Field Operations</p>
-              <h2 id="equipment-heading">Browse by work required</h2>
-            </div>
-            <Link className="home-text-link" to="/equipment">
-              View full catalog &rarr;
-            </Link>
-          </div>
-
-          <ul className="home-ledger-list">
-            {equipmentCategories.map((type) => (
-              <li key={type.key}>
-                <Link to={`/equipment?category=${type.key}`}>
-                  <span className="home-ledger-num">{type.num}</span>
-                  <span className="home-ledger-title">{type.label}</span>
-                  <span className="home-ledger-sub">{type.sub}</span>
-                  <span className="home-ledger-arrow" aria-hidden="true">&rarr;</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          {!loadingFeatured && featured.length > 0 && (
-            <div className="home-featured-block">
-              <div className="home-featured-head">
-                <h3 className="home-featured-title">Recently Verified Listings</h3>
-                <span>Showing approved, ready-to-book machines</span>
+          <div className="home-featured-block" style={{ marginTop: 0 }}>
+            <div className="home-section-heading">
+              <div>
+                <p className="home-eyebrow">Machinery Marketplace</p>
+                <h2 id="equipment-heading">Verified Farm Machinery</h2>
               </div>
+              <Link className="home-text-link" to="/equipment">
+                View all machinery &rarr;
+              </Link>
+            </div>
+
+            {!loadingFeatured && featured.length === 0 ? (
+              <p className="home-empty-note">
+                No approved machinery listed yet —{" "}
+                <Link to="/equipment">open catalog</Link>.
+              </p>
+            ) : (
               <div className="home-featured-grid">
                 {featured.map((item) => (
                   <Link
@@ -286,18 +275,111 @@ export default function Home() {
                   </Link>
                 ))}
               </div>
+            )}
+          </div>
+
+          <div className="home-featured-block" id="operators">
+            <div className="home-section-heading">
+              <div>
+                <p className="home-eyebrow">Skilled Operators</p>
+                <h2>Verified Machinery Operators</h2>
+              </div>
+              <Link className="home-text-link" to="/operators">
+                View all operators &rarr;
+              </Link>
             </div>
-          )}
+
+            {!loadingFeatured && operators.length === 0 ? (
+              <p className="home-empty-note">
+                Approved operators appear here as soon as verified —{" "}
+                <Link to="/operators">browse operators</Link>.
+              </p>
+            ) : (
+              <div className="home-featured-grid">
+                {operators.map((op) => {
+                  const services = op.machineryServices || [];
+                  const firstServiceWithPhoto = services.find(
+                    (s) => Array.isArray(s.images) && s.images.length > 0,
+                  );
+                  const coverImg =
+                    firstServiceWithPhoto?.images?.[0] || op.user?.profilePhoto;
+                  const typeNames =
+                    services.length > 0
+                      ? Array.from(
+                          new Set(
+                            services.map(
+                              (s) => CATEGORY_LABELS[s.machineryType] || s.machineryType,
+                            ),
+                          ),
+                        )
+                      : (op.machineryTypes || []).map(
+                          (t) => CATEGORY_LABELS[t] || t,
+                        );
+                  const startingDay =
+                    services.find((s) => s.pricePerDay)?.pricePerDay || op.pricePerDay;
+                  const startingHour =
+                    services.find((s) => s.pricePerHour)?.pricePerHour || op.pricePerHour;
+                  const startingAcre =
+                    services.find((s) => s.pricePerAcre)?.pricePerAcre || op.pricePerAcre;
+
+                  return (
+                    <Link
+                      key={op._id}
+                      to="/operators"
+                      className="home-featured-card"
+                    >
+                      <div className="home-featured-img-wrap">
+                        {coverImg ? (
+                          <img
+                            src={coverImg}
+                            alt={op.user?.name || "Verified Operator"}
+                          />
+                        ) : (
+                          <div className="home-featured-placeholder">
+                            {op.operatorCode || "Verified Operator"}
+                          </div>
+                        )}
+                      </div>
+                      <div className="home-featured-body">
+                        <div className="home-featured-meta-row">
+                          <span className="home-featured-cat">
+                            {typeNames.slice(0, 2).join(" · ") || "Machinery Operator"}
+                          </span>
+                          <span className="home-featured-rating">
+                            {op.experienceYears || 0} yr exp
+                          </span>
+                        </div>
+                        <h4>{op.user?.name || "Skilled Operator"}</h4>
+                        <p className="home-featured-loc">
+                          {op.serviceArea || op.user?.district || "Dera Ghazi Khan"}
+                          {services.length > 1 ? ` · ${services.length} services` : ""}
+                        </p>
+                        <p className="home-featured-price">
+                          {startingDay
+                            ? `From ${formatPKR(startingDay)} / day`
+                            : startingHour
+                              ? `From ${formatPKR(startingHour)} / hour`
+                              : startingAcre
+                                ? `From ${formatPKR(startingAcre)} / acre`
+                                : "Book Operator"}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </section>
 
         <section className="home-coverage-section" aria-labelledby="coverage-heading">
           <div className="home-section-heading">
             <div>
-              <p className="home-eyebrow">Regional Coverage</p>
-              <h2 id="coverage-heading">Live across Dera Ghazi Khan Division</h2>
+              <p className="home-eyebrow">Where We Operate</p>
+              <h2 id="coverage-heading">Serving Dera Ghazi Khan Division</h2>
             </div>
-            <span className="home-coverage-note">
-              Other Pakistan districts locked — opening soon
+            <span className="home-coverage-badge">
+              Other Punjab districts opening soon
             </span>
           </div>
           <div className="home-division-grid">
@@ -309,9 +391,10 @@ export default function Home() {
               >
                 <div className="home-division-top">
                   <strong>{dist.name}</strong>
-                  <span className="home-live-dot">Live</span>
+                  <span className="home-live-pill">Active</span>
                 </div>
-                <p>{dist.tehsils.join(" · ")}</p>
+                <p>{formatCleanTehsils(dist.tehsils)}</p>
+                <span className="home-division-cta">Browse listings &rarr;</span>
               </Link>
             ))}
           </div>
@@ -325,15 +408,15 @@ export default function Home() {
             <h2 id="join-heading">Built for farmers, machinery owners, and skilled operators.</h2>
             <p>
               CNIC-verified accounts, 6-hour booking response protection, printable slips, and
-              only a 1% platform fee.
+              separate direct payouts for owners and operators.
             </p>
           </div>
           <div className="home-band-cols">
             <article id="for-farmers">
               <h3>For Farmers</h3>
               <p>
-                Search available tractors and harvesters near your chak or tehsil, check exact
-                estimates, submit digital receipts, and rate real service.
+                Rent tractors or harvesters near your tehsil, or hire verified operators
+                separately with clear upfront pricing.
               </p>
               <Link to="/signup?role=farmer">
                 Create farmer account &rarr;
@@ -342,11 +425,11 @@ export default function Home() {
             <article id="for-owners">
               <h3>For Owners &amp; Operators</h3>
               <p>
-                Verify your hub once, list multiple machines with registration proofs, assign
-                verified operators, and confirm payments directly.
+                List multiple machines or add separate operator machinery services with photos and
+                receive direct booking requests.
               </p>
               <Link to="/signup?role=owner">
-                Register machinery hub &rarr;
+                Register now &rarr;
               </Link>
             </article>
           </div>
