@@ -16,6 +16,8 @@ import {
   getAdminDisputes,
   resolveAdminDispute,
   getAdminAuditLogs,
+  getAdminEmailStatus,
+  sendAdminTestEmail,
 } from "../../controllers/Admin/adminController.js";
 import { protect, authorizeRoles } from "../../middleware/authMiddleware.js";
 
@@ -43,5 +45,7 @@ router.get("/bookings", getAdminBookings);
 router.get("/disputes", getAdminDisputes);
 router.patch("/disputes/:id/resolve", resolveAdminDispute);
 router.get("/audit-logs", getAdminAuditLogs);
+router.get("/email-status", getAdminEmailStatus);
+router.post("/email-test", sendAdminTestEmail);
 
 export default router;

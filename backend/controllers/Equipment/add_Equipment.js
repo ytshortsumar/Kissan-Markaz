@@ -1,5 +1,7 @@
 import Equipment from "../../models/Equipment.js";
+import User from "../../models/User.js";
 import { validateDgKhanDivision } from "../../utils/regionHelper.js";
+import { createUserNotification } from "../../utils/notifyHelper.js";
 
 export const addEquipment = async (req, res) => {
   try {
@@ -113,6 +115,27 @@ export const addEquipment = async (req, res) => {
       status,
       verificationStatus: req.user.role === "admin" ? "approved" : "pending",
     });
+
+    if (req.user.role !== "admin") {
+      await createUserNotification({
+        userId: owner,
+        title: "Equipment Submitted for Review",
+        message: `Your machine "${equipmentCreated.name}" (${equipmentCreated.equipmentCode || ""}) was submitted and is awaiting Admin verification.`,
+        type: "system",
+      }).catch(() => {});
+
+      const admins = await User.find({ role: "admin" }).select("_id").lean();
+      await Promise.all(
+        admins.map((adm) =>
+          createUserNotification({
+            userId: adm._id,
+            title: "New Machinery Listing",
+            message: `${req.user.name} submitted "${equipmentCreated.name}" (${equipmentCreated.equipmentCode || ""}) for approval.`,
+            type: "system",
+          }).catch(() => {}),
+        ),
+      );
+    }
 
     return res.status(201).json({
       message: "Equipment Created Successfully",

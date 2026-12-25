@@ -599,6 +599,7 @@ export default function AdminPanel() {
   const [bookings, setBookings] = useState([]);
   const [disputes, setDisputes] = useState([]);
   const [logs, setLogs] = useState([]);
+  const [emailStatus, setEmailStatus] = useState(null);
 
   const [userSearch, setUserSearch] = useState("");
   const [kycFilter, setKycFilter] = useState("all");
@@ -624,6 +625,7 @@ export default function AdminPanel() {
       bkRes,
       dispRes,
       logsRes,
+      emailRes,
     ] = await Promise.all([
       apiRequest("/api/admin/dashboard"),
       apiRequest("/api/admin/users"),
@@ -632,8 +634,9 @@ export default function AdminPanel() {
       apiRequest("/api/admin/bookings"),
       apiRequest("/api/admin/disputes"),
       apiRequest("/api/admin/audit-logs"),
+      apiRequest("/api/admin/email-status").catch(() => null),
     ]);
-    return { dashRes, usersRes, eqRes, opRes, bkRes, dispRes, logsRes };
+    return { dashRes, usersRes, eqRes, opRes, bkRes, dispRes, logsRes, emailRes };
   }
 
   async function loadAdminData() {
@@ -646,6 +649,7 @@ export default function AdminPanel() {
         bkRes,
         dispRes,
         logsRes,
+        emailRes,
       } = await fetchAdminPayload();
       setCounts(dashRes.counts || null);
       setCommissionReport(dashRes.commissionReport || null);
@@ -656,6 +660,7 @@ export default function AdminPanel() {
       setBookings(bkRes.bookings || []);
       setDisputes(dispRes.disputes || []);
       setLogs(logsRes.logs || []);
+      if (emailRes) setEmailStatus(emailRes);
     } catch (err) {
       setFeedback({ type: "error", text: err.message });
     } finally {
@@ -675,6 +680,7 @@ export default function AdminPanel() {
           bkRes,
           dispRes,
           logsRes,
+          emailRes,
         }) => {
           if (!active) return;
           setCounts(dashRes.counts || null);
@@ -686,6 +692,7 @@ export default function AdminPanel() {
           setBookings(bkRes.bookings || []);
           setDisputes(dispRes.disputes || []);
           setLogs(logsRes.logs || []);
+          if (emailRes) setEmailStatus(emailRes);
         },
       )
       .catch((err) => {
@@ -1145,6 +1152,35 @@ export default function AdminPanel() {
                   </tbody>
                 </table>
               </div>
+            )}
+          </section>
+
+          <section className="db-section">
+            <div className="db-section-head">
+              <div>
+                <h2>Email Delivery Service Status</h2>
+                <p className="db-meta" style={{ margin: 0 }}>
+                  Active Provider:{" "}
+                  <strong>{emailStatus?.provider || "checking..."}</strong> · Sender:{" "}
+                  {emailStatus?.from || "—"}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="db-btn db-btn-secondary"
+                onClick={() =>
+                  runAction(() =>
+                    apiRequest("/api/admin/email-test", { method: "POST" }),
+                  )
+                }
+              >
+                Send Test Email to Admin
+              </button>
+            </div>
+            {emailStatus?.renderSmtpWarning && (
+              <p className="db-feedback db-feedback-error" style={{ marginTop: "8px" }}>
+                {emailStatus.renderSmtpWarning}
+              </p>
             )}
           </section>
 

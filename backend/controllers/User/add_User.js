@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../../models/User.js";
 import { validateDgKhanDivision } from "../../utils/regionHelper.js";
+import { createUserNotification } from "../../utils/notifyHelper.js";
 
 export const signupUser = async (req, res) => {
   try {
@@ -72,6 +73,14 @@ export const signupUser = async (req, res) => {
       process.env.JWT_SECRET_KEY,
       { expiresIn: "7d" },
     );
+
+    await createUserNotification({
+      userId: userCreated._id,
+      title: "Welcome to Kissan Markaz",
+      message: `Your ${userCreated.role} account (${userCreated.userCode || ""}) has been created for ${userCreated.district || "Dera Ghazi Khan"}. Complete your KYC verification from your Dashboard.`,
+      type: "system",
+      emailSubject: `Welcome to Kissan Markaz (${userCreated.userCode || userCreated.role})`,
+    }).catch(() => {});
 
     return res.status(201).json({
       message: "User Created Successfully",

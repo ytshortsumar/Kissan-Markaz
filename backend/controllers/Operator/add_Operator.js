@@ -1,6 +1,8 @@
 import Operator from "../../models/Operator.js";
+import User from "../../models/User.js";
 import { generateCode } from "../../utils/codeGenerator.js";
 import { validateDgKhanDivision } from "../../utils/regionHelper.js";
+import { createUserNotification } from "../../utils/notifyHelper.js";
 
 export const addOperator = async (req, res) => {
   try {
@@ -87,13 +89,31 @@ export const addOperator = async (req, res) => {
     );
 
     if (req.body.submitVerification) {
-      const User = (await import("../../models/User.js")).default;
       await User.findByIdAndUpdate(user, {
         ...(cnicNumber ? { cnicNumber } : {}),
         kycStatus: "pending",
         kycSubmittedAt: new Date(),
         kycReviewNote: "",
       });
+
+      await createUserNotification({
+        userId: user,
+        title: "Operator Profile Submitted",
+        message: `Your operator profile (${operatorCreated.operatorCode || ""}) and license documents were submitted for Admin approval.`,
+        type: "system",
+      }).catch(() => {});
+
+      const admins = await User.find({ role: "admin" }).select("_id").lean();
+      await Promise.all(
+        admins.map((adm) =>
+          createUserNotification({
+            userId: adm._id,
+            title: "New Operator Verification",
+            message: `${req.user.name} (${operatorCreated.operatorCode || ""}) submitted operator documents for approval.`,
+            type: "system",
+          }).catch(() => {}),
+        ),
+      );
     }
 
     return res.status(201).json({

@@ -1,5 +1,6 @@
 import User from "../../models/User.js";
 import { validateDgKhanDivision } from "../../utils/regionHelper.js";
+import { createUserNotification } from "../../utils/notifyHelper.js";
 
 export const getMe = async (req, res) => {
   const populated = await User.findById(req.user._id)
@@ -87,6 +88,27 @@ export const updateMe = async (req, res) => {
     }
 
     await user.save();
+
+    if (req.body.submitKyc) {
+      await createUserNotification({
+        userId: user._id,
+        title: "KYC Documents Submitted",
+        message: `Your KYC verification (${user.userCode || ""}) has been received and is pending Admin review.`,
+        type: "system",
+      }).catch(() => {});
+
+      const admins = await User.find({ role: "admin" }).select("_id").lean();
+      await Promise.all(
+        admins.map((adm) =>
+          createUserNotification({
+            userId: adm._id,
+            title: "New KYC Submission",
+            message: `${user.name} (${user.userCode || user.role}) submitted KYC documents for approval.`,
+            type: "system",
+          }).catch(() => {}),
+        ),
+      );
+    }
 
     const populated = await User.findById(user._id)
       .select("-password")

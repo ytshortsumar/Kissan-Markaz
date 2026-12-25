@@ -1,5 +1,6 @@
 import User from "../../models/User.js";
 import { validateDgKhanDivision } from "../../utils/regionHelper.js";
+import { createUserNotification } from "../../utils/notifyHelper.js";
 import {
   isFirebaseConfigured,
   verifyFirebaseToken,
@@ -66,6 +67,14 @@ export const firebaseSync = async (req, res) => {
         location: req.body.location,
         isVerified: Boolean(decoded.email_verified),
       });
+
+      await createUserNotification({
+        userId: user._id,
+        title: "Welcome to Kissan Markaz",
+        message: `Your ${user.role} account (${user.userCode || ""}) is ready for ${user.district || "Dera Ghazi Khan"}. Open your Dashboard to submit KYC documents.`,
+        type: "system",
+        emailSubject: `Welcome to Kissan Markaz (${user.userCode || user.role})`,
+      }).catch(() => {});
     } else if (isSignup) {
       if (user.firebaseUid && user.firebaseUid !== decoded.uid) {
         return res.status(409).json({

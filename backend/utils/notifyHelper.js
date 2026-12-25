@@ -26,13 +26,16 @@ export async function createUserNotification({
   User.findById(userId)
     .select("email name")
     .lean()
-    .then((recipient) => {
+    .then(async (recipient) => {
       if (!recipient?.email) return;
-      return sendAlertEmail({
+      const result = await sendAlertEmail({
         to: recipient.email,
         subject: emailSubject || `Kissan Markaz: ${title}`,
         text: `Assalam-o-Alaikum ${recipient.name || "User"},\n\n${message}\n\nOpen your dashboard to view full details.`,
       });
+      if (result && !result.sent) {
+        console.warn("Notification email skipped/failed:", recipient.email, result);
+      }
     })
     .catch((err) => {
       console.error("Notification email lookup error:", err.message);

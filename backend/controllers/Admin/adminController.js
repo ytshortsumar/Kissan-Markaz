@@ -19,6 +19,7 @@ import {
 } from "../../utils/cascadeDeleteHelper.js";
 import { expireStalePendingBookings } from "../../utils/bookingExpiryHelper.js";
 import { deleteFirebaseAuthUser } from "../../config/firebaseAdmin.js";
+import { getEmailStatus, sendAlertEmail } from "../../utils/emailHelper.js";
 
 function summarizeByField(items, field, values) {
   const summary = { total: items.length };
@@ -917,4 +918,29 @@ export const getAdminAuditLogs = async (req, res) => {
       message: "Something Went Wrong, Please Contact Support",
     });
   }
+};
+
+export const getAdminEmailStatus = async (_req, res) => {
+  return res.status(200).json(getEmailStatus());
+};
+
+export const sendAdminTestEmail = async (req, res) => {
+  const targetEmail = req.body?.to?.trim() || req.user.email;
+  const result = await sendAlertEmail({
+    to: targetEmail,
+    subject: "Kissan Markaz — Live Email Service Test",
+    text: `Assalam-o-Alaikum! Your Kissan Markaz email service (${getEmailStatus().provider}) is working on the live server.`,
+  });
+
+  if (!result.sent) {
+    return res.status(502).json({
+      message: `Email failed (${result.provider}): ${result.reason}`,
+      ...result,
+    });
+  }
+
+  return res.status(200).json({
+    message: `Test email sent to ${targetEmail} via ${result.provider}`,
+    ...result,
+  });
 };
