@@ -432,6 +432,11 @@ export default function EquipmentList() {
               return (
                 <article key={item._id} className="eq-card">
                   <div className="eq-card-image">
+                    {item.operatorIncluded && (
+                      <span className="eq-offer-badge">
+                        Offer · Operator Included
+                      </span>
+                    )}
                     {item.images?.[0] ? (
                       <img src={item.images[0]} alt={item.name} />
                     ) : (
@@ -487,6 +492,11 @@ export default function EquipmentList() {
                         </>
                       )}
                     </p>
+                    {item.operatorIncluded && (
+                      <p className="eq-offer-note">
+                        Operator Included Offer — Cannot be rented without operator
+                      </p>
+                    )}
                     {item.description && (
                       <p className="eq-card-desc">{item.description}</p>
                     )}

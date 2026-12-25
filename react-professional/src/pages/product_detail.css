@@ -494,3 +494,22 @@
   color: #163624;
   font-size: 13px;
 }
+
+.pd-offer-banner {
+  display: grid;
+  gap: 3px;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #ecc65a;
+  border-left: 4px solid #d99b16;
+  border-radius: 8px;
+  background: #fff9e6;
+  color: #5c4100;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pd-offer-banner strong {
+  color: #132a1d;
+  font-size: 13.5px;
+}

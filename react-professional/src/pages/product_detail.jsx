@@ -373,6 +373,15 @@ export default function ProductDetails() {
                     Owner phone, WhatsApp &amp; hub pickup address unlock in your Dashboard immediately after sending a booking request.
                   </p>
 
+                  {equipment.operatorIncluded && (
+                    <div className="pd-offer-banner">
+                      <strong>Included Offer: Operator Included in Price</strong>
+                      <span>
+                        This machine is provided with the owner&apos;s operator only and cannot be rented without an operator.
+                      </span>
+                    </div>
+                  )}
+
                   {equipment.description && (
                     <p className="pd-description">{equipment.description}</p>
                   )}
@@ -691,7 +700,14 @@ export default function ProductDetails() {
                     />
                   </div>
 
-                  {!equipment.operatorIncluded && (
+                  {equipment.operatorIncluded ? (
+                    <div className="pd-offer-banner" style={{ marginBottom: "4px" }}>
+                      <strong>Operator Included (Required)</strong>
+                      <span>
+                        Provided with operator in the rental rate — cannot be booked without operator.
+                      </span>
+                    </div>
+                  ) : (
                     <div className="pd-field">
                       <label>Operator Choice</label>
                       <div className="pd-op-toggle" role="group" aria-label="Operator option">

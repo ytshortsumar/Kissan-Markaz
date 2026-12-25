@@ -354,10 +354,38 @@
 }
 
 .home-featured-img-wrap {
+  position: relative;
   aspect-ratio: 16 / 10;
   border-radius: 4px;
   background: #e8e4d8;
   overflow: hidden;
+}
+
+.km-offer-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f6c84c;
+  color: #132a1d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 6px rgba(19, 42, 29, 0.25);
+}
+
+.km-offer-note {
+  margin: 8px 0 0;
+  padding: 6px 9px;
+  border-left: 3px solid #e0a817;
+  border-radius: 4px;
+  background: #fff9e6;
+  color: #6b4c00;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
 }
 
 .home-featured-img-wrap img {

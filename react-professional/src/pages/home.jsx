@@ -240,6 +240,11 @@ export default function Home() {
                     className="home-featured-card"
                   >
                     <div className="home-featured-img-wrap">
+                      {item.operatorIncluded && (
+                        <span className="km-offer-badge">
+                          Offer · Operator Included
+                        </span>
+                      )}
                       {item.images?.[0] ? (
                         <img src={item.images[0]} alt={item.name} />
                       ) : (
@@ -264,6 +269,11 @@ export default function Home() {
                         {item.district || item.location}
                         {item.owner?.name ? ` · ${item.owner.name}` : ""}
                       </p>
+                      {item.operatorIncluded && (
+                        <p className="km-offer-note">
+                          Operator Included Offer — Cannot be rented without operator
+                        </p>
+                      )}
                       <p className="home-featured-price">
                         {item.pricePerDay
                           ? `${formatPKR(item.pricePerDay)} / day`
