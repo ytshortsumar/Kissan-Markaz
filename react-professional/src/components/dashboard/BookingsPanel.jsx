@@ -691,7 +691,7 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                         </span>
                       )}
                       <span>
-                        Platform Fee (5%):{" "}
+                        Platform Fee (1%):{" "}
                         {formatPKR(booking.priceBreakdown?.platformFee)}
                       </span>
                       <span>

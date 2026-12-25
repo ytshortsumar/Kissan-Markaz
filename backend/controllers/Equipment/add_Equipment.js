@@ -1,4 +1,5 @@
 import Equipment from "../../models/Equipment.js";
+import { validateDgKhanDivision } from "../../utils/regionHelper.js";
 
 export const addEquipment = async (req, res) => {
   try {
@@ -60,6 +61,16 @@ export const addEquipment = async (req, res) => {
       return res.status(400).json({
         message: "Name, category, and location are required",
       });
+    }
+
+    const regionCheck = validateDgKhanDivision({
+      province,
+      district,
+      location,
+      locationGeo,
+    });
+    if (!regionCheck.valid) {
+      return res.status(400).json({ message: regionCheck.message });
     }
 
     if (

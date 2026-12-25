@@ -1,4 +1,5 @@
 import User from "../../models/User.js";
+import { validateDgKhanDivision } from "../../utils/regionHelper.js";
 import {
   isFirebaseConfigured,
   verifyFirebaseToken,
@@ -38,6 +39,16 @@ export const firebaseSync = async (req, res) => {
     });
 
     if (!user) {
+      const regionCheck = validateDgKhanDivision({
+        province: req.body.province?.trim() || "Punjab",
+        district: req.body.district?.trim() || "Dera Ghazi Khan",
+        location: req.body.address?.trim(),
+        locationGeo: req.body.location,
+      });
+      if (!regionCheck.valid) {
+        return res.status(400).json({ message: regionCheck.message });
+      }
+
       const safeRole = ["farmer", "owner", "operator"].includes(requestedRole)
         ? requestedRole
         : "farmer";

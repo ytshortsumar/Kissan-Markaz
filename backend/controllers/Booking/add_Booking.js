@@ -3,6 +3,7 @@ import Equipment from "../../models/Equipment.js";
 import Operator from "../../models/Operator.js";
 import { createUserNotification } from "../../utils/notifyHelper.js";
 import { acquireLock, releaseLock } from "../../utils/lockHelper.js";
+import { validateDgKhanDivision } from "../../utils/regionHelper.js";
 import {
   hasEquipmentConflict,
   calculatePriceBreakdown,
@@ -103,6 +104,15 @@ export const addBooking = async (req, res) => {
         message:
           "Equipment, start date, end date, and field location are required",
       });
+    }
+
+    const regionCheck = validateDgKhanDivision({
+      province: req.user?.province,
+      district: req.user?.district,
+      location: fieldLocation,
+    });
+    if (!regionCheck.valid) {
+      return res.status(400).json({ message: regionCheck.message });
     }
 
     if (!["day", "hour", "acre"].includes(rentalUnit)) {

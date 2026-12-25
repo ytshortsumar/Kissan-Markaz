@@ -1,5 +1,6 @@
 import Operator from "../../models/Operator.js";
 import { generateCode } from "../../utils/codeGenerator.js";
+import { validateDgKhanDivision } from "../../utils/regionHelper.js";
 
 export const addOperator = async (req, res) => {
   try {
@@ -38,6 +39,15 @@ export const addOperator = async (req, res) => {
       return res.status(400).json({
         message: "Service area is required",
       });
+    }
+
+    const regionCheck = validateDgKhanDivision({
+      province: req.user?.province,
+      district: req.user?.district,
+      serviceArea,
+    });
+    if (!regionCheck.valid) {
+      return res.status(400).json({ message: regionCheck.message });
     }
 
     const existing = await Operator.findOne({ user });

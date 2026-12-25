@@ -99,7 +99,7 @@ export const calculatePriceBreakdown = ({
     operatorCost = Math.round(unitCount * operatorRate);
   }
 
-  const platformFee = Math.round((rental + operatorCost) * 0.05);
+  const platformFee = Math.round((rental + operatorCost) * 0.01);
   const total = rental + operatorCost + platformFee;
 
   return {

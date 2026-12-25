@@ -150,7 +150,7 @@ export default function Signup() {
         <header className="signup-header">
           <h1>Create your account</h1>
           <p className="signup-subtitle">
-            Launching in Dera Ghazi Khan and serving farmers, machinery owners, and operators across Pakistan.
+            Live across Dera Ghazi Khan Division (other districts across Pakistan coming soon).
           </p>
         </header>
 

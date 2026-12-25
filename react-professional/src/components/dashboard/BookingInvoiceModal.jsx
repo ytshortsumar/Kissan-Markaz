@@ -120,7 +120,7 @@ export default function BookingInvoiceModal({ booking, onClose }) {
               </tr>
             )}
             <tr>
-              <td>Platform Fee (5%)</td>
+              <td>Platform Fee (1%)</td>
               <td>{formatPKR(booking.priceBreakdown?.platformFee)}</td>
             </tr>
             <tr className="km-invoice-total-row">

@@ -5,6 +5,8 @@ import {
   INITIAL_LAUNCH_AREA,
   PAKISTAN_PROVINCES,
   findDistrictCoords,
+  getDistrictTehsils,
+  isDistrictUnlocked,
 } from "../data/pakistanLocations.js";
 import "./LocationPicker.css";
 
@@ -103,11 +105,12 @@ export default function LocationPicker({
   }, [lat, lng]);
 
   function handleProvinceChange(nextProvince) {
+    if (nextProvince !== "Punjab") return;
     const districts = PAKISTAN_PROVINCES[nextProvince] || [];
-    const first = districts[0];
+    const first = districts.find((d) => !d.locked) || districts[0];
     onChange?.({
       province: nextProvince,
-      district: first?.name || "",
+      district: first?.name || INITIAL_LAUNCH_AREA.district,
       tehsil: "",
       lat: first?.lat ?? INITIAL_LAUNCH_AREA.coordinates.lat,
       lng: first?.lng ?? INITIAL_LAUNCH_AREA.coordinates.lng,
@@ -115,11 +118,13 @@ export default function LocationPicker({
   }
 
   function handleDistrictChange(nextDistrict) {
+    if (!isDistrictUnlocked(nextDistrict)) return;
     const coords = findDistrictCoords(nextDistrict);
+    const tehsils = getDistrictTehsils(nextDistrict);
     onChange?.({
-      province,
+      province: "Punjab",
       district: nextDistrict,
-      tehsil,
+      tehsil: tehsils[0] || "",
       lat: coords.lat,
       lng: coords.lng,
     });
@@ -164,13 +169,19 @@ export default function LocationPicker({
         }
 
         onChange?.({
-          province,
-          district: detectedDistrict,
+          province: "Punjab",
+          district: isDistrictUnlocked(detectedDistrict)
+            ? detectedDistrict
+            : district,
           tehsil: detectedArea,
           lat: nextLat,
           lng: nextLng,
         });
-        setGeoStatus(`Live GPS locked: ${nextLat}, ${nextLng}`);
+        setGeoStatus(
+          isDistrictUnlocked(detectedDistrict)
+            ? `Live GPS locked: ${nextLat}, ${nextLng}`
+            : `GPS pinned (${nextLat}, ${nextLng}). Note: Service is currently live only in Dera Ghazi Khan Division.`,
+        );
         setDetecting(false);
       },
       (err) => {
@@ -186,6 +197,7 @@ export default function LocationPicker({
   }
 
   const provinceDistricts = PAKISTAN_PROVINCES[province] || [];
+  const districtTehsils = getDistrictTehsils(district);
 
   return (
     <div className={`km-loc-picker ${compact ? "km-loc-compact" : ""}`}>
@@ -193,8 +205,7 @@ export default function LocationPicker({
         <div>
           <strong>{title}</strong>
           <p>
-            Select your province/district across Pakistan or click &ldquo;Use Live GPS&rdquo;
-            to pin exact coordinates.
+            Currently live across Dera Ghazi Khan Division (other districts are locked — coming soon).
           </p>
         </div>
         <button
@@ -214,46 +225,70 @@ export default function LocationPicker({
             value={province}
             onChange={(e) => handleProvinceChange(e.target.value)}
           >
-            {Object.keys(PAKISTAN_PROVINCES).map((prov) => (
-              <option key={prov} value={prov}>
-                {prov}
-              </option>
-            ))}
+            {Object.keys(PAKISTAN_PROVINCES).map((prov) => {
+              const locked = prov !== "Punjab";
+              return (
+                <option key={prov} value={prov} disabled={locked}>
+                  {locked ? `🔒 ${prov} (Coming Soon)` : `${prov} — Live`}
+                </option>
+              );
+            })}
           </select>
         </div>
 
         <div className="km-loc-field">
-          <label>District / Hub</label>
+          <label>District (DG Khan Division)</label>
           <select
             value={
-              provinceDistricts.some((d) => d.name === district)
+              provinceDistricts.some((d) => d.name === district && !d.locked)
                 ? district
-                : ""
+                : INITIAL_LAUNCH_AREA.district
             }
             onChange={(e) => handleDistrictChange(e.target.value)}
           >
-            {!provinceDistricts.some((d) => d.name === district) && (
-              <option value="">{district || "Custom GPS Area"}</option>
-            )}
             {provinceDistricts.map((d) => (
-              <option key={d.name} value={d.name}>
-                {d.name}
-                {d.launchHub ? " (Launch Hub)" : ""}
+              <option key={d.name} value={d.name} disabled={Boolean(d.locked)}>
+                {d.locked
+                  ? `🔒 ${d.name} (Coming Soon)`
+                  : `${d.name} (Live)`}
               </option>
             ))}
           </select>
         </div>
 
         <div className="km-loc-field">
-          <label>Tehsil / Village / Landmark</label>
-          <input
-            type="text"
-            placeholder="e.g. Kot Chutta, Choti Zareen, Chak..."
-            value={tehsil}
-            onChange={(e) =>
-              onChange?.({ province, district, tehsil: e.target.value, lat, lng })
-            }
-          />
+          <label>Tehsil / Area</label>
+          <select
+            value={districtTehsils.includes(tehsil) ? tehsil : "__custom__"}
+            onChange={(e) => {
+              const val = e.target.value;
+              onChange?.({
+                province,
+                district,
+                tehsil: val === "__custom__" ? "" : val,
+                lat,
+                lng,
+              });
+            }}
+          >
+            <option value="__custom__">Select Tehsil or type below...</option>
+            {districtTehsils.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+          {!districtTehsils.includes(tehsil) && (
+            <input
+              type="text"
+              style={{ marginTop: "6px" }}
+              placeholder="Enter tehsil, village, or chak..."
+              value={tehsil}
+              onChange={(e) =>
+                onChange?.({ province, district, tehsil: e.target.value, lat, lng })
+              }
+            />
+          )}
         </div>
 
         <div className="km-loc-field">

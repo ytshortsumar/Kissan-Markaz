@@ -197,7 +197,7 @@ export default function EquipmentList() {
           <div>
             <h1>Agricultural Machinery</h1>
             <p className="eq-subtitle">
-              Browse verified tractors, harvesters, and field implements near Dera Ghazi Khan or across Pakistan.
+              Browse verified tractors, harvesters, and field implements across Dera Ghazi Khan Division (other districts coming soon).
             </p>
           </div>
           <div className="eq-header-right">
@@ -265,12 +265,15 @@ export default function EquipmentList() {
                 setPage(1);
               }}
             >
-              <option value="all">All Pakistan</option>
-              {Object.keys(PAKISTAN_PROVINCES).map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
+              <option value="all">All DG Khan Division</option>
+              {Object.keys(PAKISTAN_PROVINCES).map((p) => {
+                const locked = p !== "Punjab";
+                return (
+                  <option key={p} value={p} disabled={locked}>
+                    {locked ? `🔒 ${p} (Coming Soon)` : p}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -284,11 +287,16 @@ export default function EquipmentList() {
                 setPage(1);
               }}
             >
-              <option value="all">All Districts</option>
+              <option value="all">All DG Khan Districts</option>
               {districtOptions.map((d) => (
-                <option key={`${d.province}-${d.name}`} value={d.name}>
-                  {d.name}
-                  {d.launchHub ? " (Launch Hub)" : ""}
+                <option
+                  key={`${d.province}-${d.name}`}
+                  value={d.name}
+                  disabled={Boolean(d.locked)}
+                >
+                  {d.locked
+                    ? `🔒 ${d.name} (Coming Soon)`
+                    : `${d.name} (Live)`}
                 </option>
               ))}
             </select>

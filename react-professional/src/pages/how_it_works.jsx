@@ -25,7 +25,7 @@ const steps = [
 const faqs = [
   {
     q: "How are prices calculated?",
-    a: "All rental estimates and booking totals are calculated directly on the server using the equipment's published hourly, daily, or per-acre rate plus a 5% platform fee.",
+    a: "All rental estimates and booking totals are calculated directly on the server using the equipment's published hourly, daily, or per-acre rate plus a 1% platform fee.",
   },
   {
     q: "Can one machine be double-booked?",

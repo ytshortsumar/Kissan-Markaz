@@ -10,6 +10,12 @@ import AuditLog from "../../models/AuditLog.js";
 import Notification from "../../models/Notification.js";
 import { escapeRegex } from "../../utils/regexHelper.js";
 import { createUserNotification } from "../../utils/notifyHelper.js";
+import {
+  runInTransaction,
+  deleteUserCascade,
+  deleteEquipmentCascade,
+  deleteOperatorCascade,
+} from "../../utils/cascadeDeleteHelper.js";
 
 function summarizeByField(items, field, values) {
   const summary = { total: items.length };
@@ -296,31 +302,30 @@ export const deleteAdminUser = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    const ownedEquipment = await Equipment.find({ owner: user._id }).select("_id");
-    const ownedIds = ownedEquipment.map((e) => e._id);
+    const stats = await runInTransaction(async (session) => {
+      const deletedStats = await deleteUserCascade({
+        userId: user._id,
+        session,
+      });
 
-    await Promise.all([
-      ownedIds.length > 0
-        ? Availability.deleteMany({ equipment: { $in: ownedIds } })
-        : Promise.resolve(),
-      ownedIds.length > 0
-        ? MaintenanceRecord.deleteMany({ equipment: { $in: ownedIds } })
-        : Promise.resolve(),
-      Equipment.deleteMany({ owner: user._id }),
-      Operator.deleteMany({ user: user._id }),
-      Notification.deleteMany({ user: user._id }),
-      user.deleteOne(),
-      AuditLog.create({
-        performedBy: req.user._id,
-        action: "USER_DELETED",
-        targetType: "User",
-        targetId: user._id,
-        details: `Deleted ${user.userCode || ""} ${user.name} (${user.email}) along with ${ownedIds.length} machinery listings. Reason: ${reason}`,
-      }),
-    ]);
+      await AuditLog.create(
+        [
+          {
+            performedBy: req.user._id,
+            action: "USER_DELETED",
+            targetType: "User",
+            targetId: user._id,
+            details: `ACID Cascade Deleted ${user.userCode || ""} ${user.name} (${user.email}): ${deletedStats.deletedEquipmentCount} machine(s), ${deletedStats.deletedOperatorsCount} operator(s), ${deletedStats.deletedBookingsCount} booking(s) removed. Reason: ${reason}`,
+          },
+        ],
+        { session },
+      );
+
+      return deletedStats;
+    });
 
     return res.status(200).json({
-      message: `User ${user.name} and ${ownedIds.length} machinery listing(s) deleted`,
+      message: `User ${user.name}, ${stats.deletedEquipmentCount} machinery listing(s), and ${stats.deletedBookingsCount} booking(s) deleted consistently`,
     });
   } catch (error) {
     console.error("Admin delete user error:", error);
@@ -501,27 +506,37 @@ export const deleteAdminEquipment = async (req, res) => {
       return res.status(404).json({ message: "Equipment not found" });
     }
 
-    await Promise.all([
-      Availability.deleteMany({ equipment: equipment._id }),
-      MaintenanceRecord.deleteMany({ equipment: equipment._id }),
-      equipment.deleteOne(),
-      AuditLog.create({
-        performedBy: req.user._id,
-        action: "EQUIPMENT_DELETED",
-        targetType: "Equipment",
-        targetId: equipment._id,
-        details: `Deleted ${equipment.equipmentCode || ""} "${equipment.name}". Reason: ${reason}`,
-      }),
-      createUserNotification({
-        userId: equipment.owner,
-        title: "Listing Removed by Admin",
-        message: `Your equipment "${equipment.name}" was removed by admin. Reason: ${reason}`,
-        type: "system",
-      }),
-    ]);
+    const stats = await runInTransaction(async (session) => {
+      const deletedStats = await deleteEquipmentCascade({
+        equipmentIds: [equipment._id],
+        session,
+      });
+
+      await AuditLog.create(
+        [
+          {
+            performedBy: req.user._id,
+            action: "EQUIPMENT_DELETED",
+            targetType: "Equipment",
+            targetId: equipment._id,
+            details: `ACID Cascade Deleted ${equipment.equipmentCode || ""} "${equipment.name}" and ${deletedStats.deletedBookingsCount} booking(s). Reason: ${reason}`,
+          },
+        ],
+        { session },
+      );
+
+      return deletedStats;
+    });
+
+    await createUserNotification({
+      userId: equipment.owner,
+      title: "Listing Removed by Admin",
+      message: `Your equipment "${equipment.name}" was removed by admin. Reason: ${reason}`,
+      type: "system",
+    });
 
     return res.status(200).json({
-      message: `Equipment "${equipment.name}" deleted`,
+      message: `Equipment "${equipment.name}" and ${stats.deletedBookingsCount} booking(s) deleted`,
     });
   } catch (error) {
     console.error("Admin delete equipment error:", error);
@@ -643,24 +658,38 @@ export const deleteAdminOperator = async (req, res) => {
       return res.status(404).json({ message: "Operator profile not found" });
     }
 
-    await Promise.all([
-      operator.deleteOne(),
-      AuditLog.create({
-        performedBy: req.user._id,
-        action: "OPERATOR_DELETED",
-        targetType: "Operator",
-        targetId: operator._id,
-        details: `Operator ${operator.operatorCode || ""} removed. Reason: ${reason}`,
-      }),
-      createUserNotification({
-        userId: operator.user,
-        title: "Operator Profile Removed",
-        message: `Your operator profile was removed by admin. Reason: ${reason}`,
-        type: "system",
-      }),
-    ]);
+    const stats = await runInTransaction(async (session) => {
+      const deletedStats = await deleteOperatorCascade({
+        operatorIds: [operator._id],
+        session,
+      });
 
-    return res.status(200).json({ message: "Operator profile deleted" });
+      await AuditLog.create(
+        [
+          {
+            performedBy: req.user._id,
+            action: "OPERATOR_DELETED",
+            targetType: "Operator",
+            targetId: operator._id,
+            details: `ACID Cascade Deleted Operator ${operator.operatorCode || ""} and ${deletedStats.deletedBookingsCount} booking(s). Reason: ${reason}`,
+          },
+        ],
+        { session },
+      );
+
+      return deletedStats;
+    });
+
+    await createUserNotification({
+      userId: operator.user,
+      title: "Operator Profile Removed",
+      message: `Your operator profile was removed by admin. Reason: ${reason}`,
+      type: "system",
+    });
+
+    return res.status(200).json({
+      message: `Operator profile and ${stats.deletedBookingsCount} booking(s) deleted`,
+    });
   } catch (error) {
     console.error("Admin delete operator error:", error);
 

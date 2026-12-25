@@ -89,7 +89,7 @@ export default function Home() {
         <section className="home-hero" aria-labelledby="home-heading">
           <div className="home-hero-copy">
             <p className="home-hero-kicker">
-              Now live in Dera Ghazi Khan &amp; across Pakistan
+              Live in Dera Ghazi Khan Division (Other Districts Coming Soon)
             </p>
             <h1 id="home-heading">
               Book reliable farm machinery when your field needs it.
@@ -141,11 +141,16 @@ export default function Home() {
                 value={searchDistrict}
                 onChange={(e) => setSearchDistrict(e.target.value)}
               >
-                <option value="all">All Pakistan</option>
+                <option value="all">All DG Khan Division</option>
                 {ALL_PAKISTAN_DISTRICTS.map((d) => (
-                  <option key={`${d.province}-${d.name}`} value={d.name}>
-                    {d.name} ({d.province})
-                    {d.launchHub ? " — Launch Hub" : ""}
+                  <option
+                    key={`${d.province}-${d.name}`}
+                    value={d.name}
+                    disabled={Boolean(d.locked)}
+                  >
+                    {d.locked
+                      ? `🔒 ${d.name} (${d.province}) — Coming Soon`
+                      : `${d.name} — Live`}
                   </option>
                 ))}
               </select>

@@ -1,4 +1,5 @@
 import User from "../../models/User.js";
+import { validateDgKhanDivision } from "../../utils/regionHelper.js";
 
 export const getMe = async (req, res) => {
   const populated = await User.findById(req.user._id)
@@ -14,6 +15,18 @@ export const updateMe = async (req, res) => {
     const user = await User.findById(req.user._id);
     if (!user) {
       return res.status(404).json({ message: "User not found" });
+    }
+
+    if (user.role !== "admin") {
+      const regionCheck = validateDgKhanDivision({
+        province: req.body.province ?? user.province,
+        district: req.body.district ?? user.district,
+        location: req.body.address ?? user.address,
+        locationGeo: req.body.location ?? user.location,
+      });
+      if (!regionCheck.valid) {
+        return res.status(400).json({ message: regionCheck.message });
+      }
     }
 
     const simpleFields = [

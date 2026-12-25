@@ -1,5 +1,6 @@
 import Equipment from "../../models/Equipment.js";
 import Booking from "../../models/Booking.js";
+import { validateDgKhanDivision } from "../../utils/regionHelper.js";
 
 export const updateEquipment = async (req, res) => {
   try {
@@ -63,6 +64,16 @@ export const updateEquipment = async (req, res) => {
       equipment.moderationReason = "";
     }
 
+    const regionCheck = validateDgKhanDivision({
+      province: equipment.province,
+      district: equipment.district,
+      location: equipment.location,
+      locationGeo: equipment.locationGeo,
+    });
+    if (!regionCheck.valid) {
+      return res.status(400).json({ message: regionCheck.message });
+    }
+
     await equipment.save();
 
     return res.status(200).json({
@@ -100,7 +111,17 @@ export const deleteEquipment = async (req, res) => {
     const hasBookings = await Booking.exists({ equipment: equipment._id });
     if (hasBookings) {
       equipment.status = "inactive";
-      await equipment.save();
+      const regionCheck = validateDgKhanDivision({
+      province: equipment.province,
+      district: equipment.district,
+      location: equipment.location,
+      locationGeo: equipment.locationGeo,
+    });
+    if (!regionCheck.valid) {
+      return res.status(400).json({ message: regionCheck.message });
+    }
+
+    await equipment.save();
       return res.status(200).json({
         message: "Equipment archived because it has booking history",
         equipment,

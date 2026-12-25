@@ -10,7 +10,7 @@ export default function Footer() {
             Kissan <span>Markaz</span>
           </Link>
           <p>
-            Rent verified agricultural machinery and skilled operators across Dera Ghazi Khan and Pakistan.
+            Verified agricultural machinery and skilled operators across Dera Ghazi Khan Division (more districts coming soon).
           </p>
         </div>
         <div className="km-footer-links">

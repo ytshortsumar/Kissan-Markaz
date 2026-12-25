@@ -720,7 +720,7 @@ export default function ProductDetails() {
                         </div>
                       )}
                       <div className="pd-quote-row">
-                        <span>Platform fee (5%)</span>
+                        <span>Platform fee (1%)</span>
                         <span>{formatPKR(quote.priceBreakdown.platformFee)}</span>
                       </div>
                       <div className="pd-quote-total">

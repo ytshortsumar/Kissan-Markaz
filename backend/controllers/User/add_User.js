@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../../models/User.js";
+import { validateDgKhanDivision } from "../../utils/regionHelper.js";
 
 export const signupUser = async (req, res) => {
   try {
@@ -31,6 +32,16 @@ export const signupUser = async (req, res) => {
       return res.status(400).json({
         message: "Invalid role",
       });
+    }
+
+    const regionCheck = validateDgKhanDivision({
+      province,
+      district,
+      location: address,
+      locationGeo: location,
+    });
+    if (!regionCheck.valid) {
+      return res.status(400).json({ message: regionCheck.message });
     }
 
     const userExist = await User.findOne({ email });
