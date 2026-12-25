@@ -21,6 +21,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://kissanmarkaz-website.web.app/about</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://kissanmarkaz-website.web.app/signup</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

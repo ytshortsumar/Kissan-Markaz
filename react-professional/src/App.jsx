@@ -8,6 +8,7 @@ import EquipmentList from "./pages/equipment_list.jsx";
 import OperatorsList from "./pages/operators_list.jsx";
 import ProductDetails from "./pages/product_detail.jsx";
 import HowItWorks from "./pages/how_it_works.jsx";
+import AboutSupport from "./pages/about_support.jsx";
 import Dashboard from "./pages/dashboard.jsx";
 
 const router = createBrowserRouter([
@@ -20,6 +21,8 @@ const router = createBrowserRouter([
   { path: "/equipment/:id", element: <ProductDetails /> },
   { path: "/product/:id", element: <ProductDetails /> },
   { path: "/how-it-works", element: <HowItWorks /> },
+  { path: "/about", element: <AboutSupport /> },
+  { path: "/support", element: <AboutSupport /> },
   { path: "/dashboard", element: <Dashboard /> },
 ]);
 

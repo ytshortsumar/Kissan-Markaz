@@ -15,7 +15,9 @@ export default function Footer() {
         </div>
         <div className="km-footer-links">
           <Link to="/equipment">Browse machinery</Link>
+          <Link to="/operators">Browse operators</Link>
           <Link to="/how-it-works">How it works</Link>
+          <Link to="/about">About &amp; support</Link>
           <Link to="/login">Log in</Link>
           <Link to="/signup">Sign up</Link>
         </div>

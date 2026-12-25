@@ -70,6 +70,7 @@ export default function Navbar() {
           <NavLink to="/equipment">Browse Machinery</NavLink>
           <NavLink to="/operators">Browse Operators</NavLink>
           <NavLink to="/how-it-works">How It Works</NavLink>
+          <NavLink to="/about">About &amp; Support</NavLink>
           {isAuthenticated && <NavLink to="/dashboard">Dashboard</NavLink>}
         </nav>
 
