@@ -131,30 +131,44 @@ async function sendViaResend({ to, subject, text, html, from }) {
 }
 
 async function sendViaWebhook({ to, subject, text, html }) {
-  const res = await fetch(process.env.EMAIL_WEBHOOK_URL.trim(), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      secret: process.env.EMAIL_WEBHOOK_SECRET?.trim() || "",
-      to,
-      subject,
-      text,
-      html,
-    }),
-  });
-  const rawText = await res.text();
-  let data = {};
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
+
   try {
-    data = JSON.parse(rawText);
-  } catch {
-    data = { raw: rawText.slice(0, 200) };
+    const res = await fetch(process.env.EMAIL_WEBHOOK_URL.trim(), {
+      method: "POST",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        secret: process.env.EMAIL_WEBHOOK_SECRET?.trim() || "",
+        to,
+        subject,
+        text,
+        html,
+      }),
+    });
+    const rawText = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      const cleanSnippet = rawText.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
+      throw new Error(
+        `Webhook returned non-JSON (HTTP ${res.status}, url: ${res.url}): ${cleanSnippet || "empty response"}`,
+      );
+    }
+    if (!res.ok || !data || data.ok !== true) {
+      throw new Error(
+        data?.error || data?.message || `Webhook rejected request (HTTP ${res.status})`,
+      );
+    }
+    return { sent: true, provider: "webhook_https", messageId: data.messageId || "webhook-ok" };
+  } finally {
+    clearTimeout(timeoutId);
   }
-  if (!res.ok || data.ok === false) {
-    throw new Error(data.error || data.message || `Webhook HTTP ${res.status}`);
-  }
-  return { sent: true, provider: "webhook_https", messageId: data.messageId || "webhook-ok" };
 }
 
 /**
