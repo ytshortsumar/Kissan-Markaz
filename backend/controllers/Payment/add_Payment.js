@@ -37,10 +37,12 @@ export const addPayment = async (req, res) => {
   }
 
   try {
-    const booking = await Booking.findById(bookingId);
+    const booking = await Booking.findById(bookingId).populate("operator", "user");
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
+
+    const providerUserId = booking.owner || booking.operator?.user;
 
     if (String(booking.farmer) !== String(req.user._id)) {
       return res.status(403).json({
@@ -77,7 +79,7 @@ export const addPayment = async (req, res) => {
     const paymentCreated = await Payment.create({
       booking: booking._id,
       payer: req.user._id,
-      payee: booking.owner,
+      payee: providerUserId,
       amount: booking.totalPrice,
       currency: "PKR",
       method,
@@ -94,15 +96,17 @@ export const addPayment = async (req, res) => {
     booking.paymentStatus = "pending";
     await booking.save();
 
-    await createUserNotification({
-      userId: booking.owner,
-      title: "Payment Proof Submitted",
-      message: `Farmer submitted ${method.toUpperCase()} payment proof (PKR ${booking.totalPrice}, Ref: ${paymentCreated.transactionId}) for booking ${
-        booking.bookingNumber || booking._id
-      }. Please verify and confirm.`,
-      type: "payment",
-      relatedBooking: booking._id,
-    });
+    if (providerUserId) {
+      await createUserNotification({
+        userId: providerUserId,
+        title: "Payment Proof Submitted",
+        message: `Farmer submitted ${method.toUpperCase()} payment proof (PKR ${booking.totalPrice}, Ref: ${paymentCreated.transactionId}) for booking ${
+          booking.bookingNumber || booking._id
+        }. Please verify and confirm.`,
+        type: "payment",
+        relatedBooking: booking._id,
+      });
+    }
 
     return res.status(201).json({
       message: "Payment proof submitted and awaiting owner verification.",
@@ -148,16 +152,21 @@ export const verifyPayment = async (req, res) => {
       return res.status(404).json({ message: "Payment record not found" });
     }
 
-    const booking = await Booking.findById(payment.booking);
+    const booking = await Booking.findById(payment.booking).populate(
+      "operator",
+      "user",
+    );
     if (!booking) {
       return res.status(404).json({ message: "Related booking not found" });
     }
 
-    const isOwner = String(booking.owner) === String(req.user._id);
+    const providerUserId = booking.owner || booking.operator?.user;
+    const isProvider =
+      Boolean(providerUserId) && String(providerUserId) === String(req.user._id);
     const isAdmin = req.user.role === "admin";
-    if (!isOwner && !isAdmin) {
+    if (!isProvider && !isAdmin) {
       return res.status(403).json({
-        message: "Only the equipment owner or admin can verify payments",
+        message: "Only the equipment owner, booked operator, or admin can verify payments",
       });
     }
 

@@ -65,30 +65,59 @@ export default function BookingInvoiceModal({ booking, onClose }) {
             <p>Address: {farmerArea || "—"}</p>
           </div>
 
-          <div className="km-invoice-box">
-            <h3>Equipment Owner / Hub</h3>
-            <p>
-              <strong>{booking.owner?.name || "—"}</strong>{" "}
-              {booking.owner?.userCode ? `(${booking.owner.userCode})` : ""}
-            </p>
-            <p>Phone: {booking.owner?.phone || "—"}</p>
-            <p>Address: {ownerArea || "—"}</p>
-            {booking.operator && (
+          {booking.bookingType === "operator" ? (
+            <div className="km-invoice-box">
+              <h3>Booked Skilled Operator</h3>
               <p>
-                Operator: {booking.operator.user?.name || "Assigned"}{" "}
-                {booking.operator.operatorCode ? `(${booking.operator.operatorCode})` : ""}
+                <strong>{booking.operator?.user?.name || "Operator"}</strong>{" "}
+                {booking.operator?.operatorCode ? `(${booking.operator.operatorCode})` : ""}
               </p>
-            )}
-          </div>
+              <p>Phone: {booking.operator?.user?.phone || "—"}</p>
+              <p>Service Area: {booking.operator?.serviceArea || "—"}</p>
+              <p>
+                Machinery:{" "}
+                {CATEGORY_LABELS[booking.requestedMachineryType] ||
+                  booking.requestedMachineryType ||
+                  "Skilled Operation"}
+              </p>
+            </div>
+          ) : (
+            <div className="km-invoice-box">
+              <h3>Equipment Owner / Hub</h3>
+              <p>
+                <strong>{booking.owner?.name || "—"}</strong>{" "}
+                {booking.owner?.userCode ? `(${booking.owner.userCode})` : ""}
+              </p>
+              <p>Phone: {booking.owner?.phone || "—"}</p>
+              <p>Address: {ownerArea || "—"}</p>
+              {booking.operator && (
+                <p>
+                  Operator: {booking.operator.user?.name || "Assigned"}{" "}
+                  {booking.operator.operatorCode ? `(${booking.operator.operatorCode})` : ""}
+                </p>
+              )}
+            </div>
+          )}
         </section>
 
         <section className="km-invoice-box" style={{ marginTop: "12px" }}>
-          <h3>Machinery &amp; Schedule</h3>
-          <p>
-            <strong>Machine:</strong> {booking.equipment?.name || "Equipment"}{" "}
-            {booking.equipment?.equipmentCode ? `(${booking.equipment.equipmentCode})` : ""} ·{" "}
-            {CATEGORY_LABELS[booking.equipment?.category] || booking.equipment?.category || ""}
-          </p>
+          <h3>{booking.bookingType === "operator" ? "Operator Service & Schedule" : "Machinery & Schedule"}</h3>
+          {booking.bookingType === "operator" ? (
+            <p>
+              <strong>Service:</strong>{" "}
+              {CATEGORY_LABELS[booking.requestedMachineryType] ||
+                booking.requestedMachineryType ||
+                "Skilled"}{" "}
+              Operator{" "}
+              {booking.requestedServiceCode ? `(${booking.requestedServiceCode})` : ""}
+            </p>
+          ) : (
+            <p>
+              <strong>Machine:</strong> {booking.equipment?.name || "Equipment"}{" "}
+              {booking.equipment?.equipmentCode ? `(${booking.equipment.equipmentCode})` : ""} ·{" "}
+              {CATEGORY_LABELS[booking.equipment?.category] || booking.equipment?.category || ""}
+            </p>
+          )}
           <p>
             <strong>Rental Period:</strong> {formatDate(booking.startDate)} &rarr;{" "}
             {formatDate(booking.endDate)} ({booking.quantity} {booking.rentalUnit})

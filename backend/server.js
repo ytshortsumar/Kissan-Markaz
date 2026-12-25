@@ -8,6 +8,7 @@ dotenv.config({ path: fileURLToPath(new URL("./.env", import.meta.url)) });
 
 import connectdb from "./config/db.js";
 import { expireStalePendingBookings } from "./utils/bookingExpiryHelper.js";
+import { getEmailStatus } from "./utils/emailHelper.js";
 import { UPLOADS_DIR } from "./controllers/Upload/uploadController.js";
 import authRoute from "./routes/Auth/authRoutes.js";
 import userRoute from "./routes/Auth/userRoutes.js";
@@ -80,6 +81,7 @@ app.get("/api/health", (req, res) => {
   res.status(200).json({
     ok: true,
     service: "kissan-markaz-api",
+    emailProvider: getEmailStatus().provider,
     uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
   });
@@ -94,6 +96,7 @@ app.use((err, _req, res, _next) => {
 });
 
 connectdb().then(() => {
+  console.log("Email transport active:", getEmailStatus().provider);
   expireStalePendingBookings().catch((err) =>
     console.error("Initial booking expiry check error:", err.message),
   );

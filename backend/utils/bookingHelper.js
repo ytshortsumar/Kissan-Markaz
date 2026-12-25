@@ -52,9 +52,33 @@ export const hasEquipmentConflict = async (
   return Boolean(overlappingBooking || blockedSlot);
 };
 
+export const hasOperatorConflict = async (
+  operatorId,
+  startDate,
+  endDate,
+  excludeBookingId = null,
+) => {
+  const bookingQuery = {
+    operator: operatorId,
+    status: { $in: ["accepted", "in_progress"] },
+    startDate: { $lt: endDate },
+    endDate: { $gt: startDate },
+  };
+
+  if (excludeBookingId) {
+    bookingQuery._id = { $ne: excludeBookingId };
+  }
+
+  const overlappingBooking = await Booking.findOne(bookingQuery).select(
+    "_id startDate endDate",
+  );
+  return Boolean(overlappingBooking);
+};
+
 export const calculatePriceBreakdown = ({
-  equipment,
+  equipment = null,
   operator = null,
+  machineryType = "",
   startDate,
   endDate,
   rentalUnit = "day",
@@ -66,40 +90,55 @@ export const calculatePriceBreakdown = ({
   const hours = Math.max(1, Math.ceil(msDiff / (1000 * 60 * 60)));
 
   let unitCount = days;
-  let equipmentRate =
-    equipment.pricePerDay ||
-    (equipment.pricePerHour ? equipment.pricePerHour * 8 : equipment.pricePerAcre) ||
-    0;
+  let equipmentRate = 0;
+
+  if (equipment) {
+    equipmentRate =
+      equipment.pricePerDay ||
+      (equipment.pricePerHour ? equipment.pricePerHour * 8 : equipment.pricePerAcre) ||
+      0;
+  }
 
   if (rentalUnit === "hour") {
     unitCount = Math.max(1, Number(quantity) || hours);
-    equipmentRate =
-      equipment.pricePerHour ||
-      (equipment.pricePerDay ? Math.round(equipment.pricePerDay / 8) : 0);
+    if (equipment) {
+      equipmentRate =
+        equipment.pricePerHour ||
+        (equipment.pricePerDay ? Math.round(equipment.pricePerDay / 8) : 0);
+    }
   } else if (rentalUnit === "acre") {
     unitCount = Math.max(1, Number(acres) || Number(quantity) || 1);
-    equipmentRate = equipment.pricePerAcre || equipment.pricePerDay || 0;
+    if (equipment) {
+      equipmentRate = equipment.pricePerAcre || equipment.pricePerDay || 0;
+    }
   } else {
     unitCount = Math.max(1, Number(quantity) || days);
   }
 
-  const rental = Math.round(unitCount * equipmentRate);
+  const rental = equipment ? Math.round(unitCount * equipmentRate) : 0;
+
+  const targetCategory = String(machineryType || equipment?.category || "")
+    .trim()
+    .toLowerCase();
 
   let operatorCost = 0;
-  if (operator && !equipment.operatorIncluded) {
+  if (operator && (!equipment || !equipment.operatorIncluded)) {
     const services = Array.isArray(operator.machineryServices)
       ? operator.machineryServices
       : [];
-    const matchingService =
-      services.find(
-        (s) =>
-          s.machineryType === equipment.category &&
-          s.isActive !== false &&
-          s.verificationStatus === "approved",
-      ) ||
-      services.find(
-        (s) => s.machineryType === equipment.category && s.isActive !== false,
-      );
+    const matchingService = targetCategory
+      ? services.find(
+          (s) =>
+            s.machineryType === targetCategory &&
+            s.isActive !== false &&
+            s.verificationStatus === "approved",
+        ) ||
+        services.find(
+          (s) => s.machineryType === targetCategory && s.isActive !== false,
+        )
+      : services.find(
+          (s) => s.isActive !== false && s.verificationStatus === "approved",
+        ) || services[0];
 
     const rateSource =
       matchingService &&

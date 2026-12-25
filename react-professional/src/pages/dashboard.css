@@ -1095,3 +1095,38 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.op-farmer-services-grid {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.op-farmer-service-card {
+  padding: 12px 14px;
+  border: 1px solid #d7e3d8;
+  border-radius: 10px;
+  background: #f8fbf8;
+}
+
+.op-farmer-service-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.op-farmer-service-head h4 {
+  margin: 2px 0 4px;
+  color: #163624;
+  font-size: 15px;
+}
+
+.op-book-drawer {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid #27834b;
+  border-radius: 10px;
+  background: #ffffff;
+}

@@ -286,9 +286,18 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
       ) : (
         <div className="db-cards-list">
           {filtered.map((booking) => {
-            const isOwner = String(booking.owner?._id) === String(user._id);
+            const isOwner = Boolean(booking.owner?._id) && String(booking.owner._id) === String(user._id);
+            const isBookedOperator =
+              Boolean(booking.operator?.user?._id) &&
+              String(booking.operator.user._id) === String(user._id);
+            const isOperatorOnly = booking.bookingType === "operator";
+            const isProvider = isOwner || (isOperatorOnly && isBookedOperator);
             const isFarmer = String(booking.farmer?._id) === String(user._id);
             const isExpanded = expandedId === booking._id;
+
+            const bookingTitle =
+              booking.equipment?.name ||
+              `${CATEGORY_LABELS[booking.requestedMachineryType] || booking.requestedMachineryType || "Skilled"} Operator Service`;
 
             return (
               <article key={booking._id} className="db-card">
@@ -298,9 +307,13 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                       {booking.bookingNumber || booking._id.slice(-6)}
                       {booking.equipment?.equipmentCode
                         ? ` · ${booking.equipment.equipmentCode}`
-                        : ""}
+                        : booking.requestedServiceCode
+                          ? ` · ${booking.requestedServiceCode}`
+                          : booking.operator?.operatorCode
+                            ? ` · ${booking.operator.operatorCode}`
+                            : ""}
                     </span>
-                    <h3>{booking.equipment?.name || "Equipment"}</h3>
+                    <h3>{bookingTitle}</h3>
                     <p className="db-meta">
                       {formatDate(booking.startDate)} &rarr;{" "}
                       {formatDate(booking.endDate)} · Work Field: {booking.fieldLocation}
@@ -377,59 +390,100 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                     )}
                   </div>
 
-                  <div className="db-party-box">
-                    <div className="db-party-title">
-                      <strong>Equipment Owner / Hub</strong>
-                      {booking.owner?.userCode && (
-                        <span className="db-mono">{booking.owner.userCode}</span>
-                      )}
-                    </div>
-                    <p>
-                      <strong>Name:</strong> {booking.owner?.name || "—"}
-                      {booking.owner?.ownerBusinessDetails?.businessName
-                        ? ` (${booking.owner.ownerBusinessDetails.businessName})`
-                        : ""}
-                    </p>
-                    <p>
-                      <strong>Phone:</strong> {booking.owner?.phone || "Not provided"}
-                      {booking.owner?.whatsappNumber
-                        ? ` · WhatsApp: ${booking.owner.whatsappNumber}`
-                        : ""}
-                    </p>
-                    <ContactActions
-                      phone={booking.owner?.phone}
-                      whatsappNumber={booking.owner?.whatsappNumber}
-                      labelName={booking.owner?.name}
-                      bookingRef={booking.bookingNumber}
-                    />
-                    <p>
-                      <strong>Address:</strong>{" "}
-                      {[
-                        booking.owner?.address,
-                        booking.owner?.tehsil,
-                        booking.owner?.district,
-                        booking.owner?.province,
-                      ]
-                        .filter(Boolean)
-                        .join(", ") || "Not provided"}
-                    </p>
-                    {booking.operator && (
+                  {isOperatorOnly ? (
+                    <div className="db-party-box">
+                      <div className="db-party-title">
+                        <strong>Skilled Operator</strong>
+                        {booking.operator?.operatorCode && (
+                          <span className="db-mono">{booking.operator.operatorCode}</span>
+                        )}
+                      </div>
                       <p>
-                        <strong>Operator:</strong> {booking.operator.user?.name || "Assigned"}{" "}
-                        {booking.operator.operatorCode
-                          ? `(${booking.operator.operatorCode})`
-                          : ""}{" "}
-                        {booking.operator.user?.phone
-                          ? `· ${booking.operator.user.phone}`
+                        <strong>Name:</strong> {booking.operator?.user?.name || "Operator"}
+                      </p>
+                      <p>
+                        <strong>Machinery Service:</strong>{" "}
+                        {CATEGORY_LABELS[booking.requestedMachineryType] ||
+                          booking.requestedMachineryType ||
+                          "General"}{" "}
+                        {booking.requestedServiceCode ? `(${booking.requestedServiceCode})` : ""}
+                      </p>
+                      <p>
+                        <strong>Phone:</strong> {booking.operator?.user?.phone || "Not provided"}
+                        {booking.operator?.user?.whatsappNumber
+                          ? ` · WhatsApp: ${booking.operator.user.whatsappNumber}`
                           : ""}
                       </p>
-                    )}
-                    <p>
-                      <strong>Total Amount:</strong>{" "}
-                      <strong>{formatPKR(booking.totalPrice)}</strong> ({booking.quantity}{" "}
-                      {booking.rentalUnit})
-                    </p>
-                  </div>
+                      <ContactActions
+                        phone={booking.operator?.user?.phone}
+                        whatsappNumber={booking.operator?.user?.whatsappNumber}
+                        labelName={booking.operator?.user?.name}
+                        bookingRef={booking.bookingNumber}
+                      />
+                      <p>
+                        <strong>Service Area:</strong> {booking.operator?.serviceArea || "—"}
+                      </p>
+                      <p>
+                        <strong>Total Amount:</strong>{" "}
+                        <strong>{formatPKR(booking.totalPrice)}</strong> ({booking.quantity}{" "}
+                        {booking.rentalUnit})
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="db-party-box">
+                      <div className="db-party-title">
+                        <strong>Equipment Owner / Hub</strong>
+                        {booking.owner?.userCode && (
+                          <span className="db-mono">{booking.owner.userCode}</span>
+                        )}
+                      </div>
+                      <p>
+                        <strong>Name:</strong> {booking.owner?.name || "—"}
+                        {booking.owner?.ownerBusinessDetails?.businessName
+                          ? ` (${booking.owner.ownerBusinessDetails.businessName})`
+                          : ""}
+                      </p>
+                      <p>
+                        <strong>Phone:</strong> {booking.owner?.phone || "Not provided"}
+                        {booking.owner?.whatsappNumber
+                          ? ` · WhatsApp: ${booking.owner.whatsappNumber}`
+                          : ""}
+                      </p>
+                      <ContactActions
+                        phone={booking.owner?.phone}
+                        whatsappNumber={booking.owner?.whatsappNumber}
+                        labelName={booking.owner?.name}
+                        bookingRef={booking.bookingNumber}
+                      />
+                      <p>
+                        <strong>Address:</strong>{" "}
+                        {[
+                          booking.owner?.address,
+                          booking.owner?.tehsil,
+                          booking.owner?.district,
+                          booking.owner?.province,
+                        ]
+                          .filter(Boolean)
+                          .join(", ") || "Not provided"}
+                      </p>
+                      {booking.operator && (
+                        <p>
+                          <strong>Operator:</strong> {booking.operator.user?.name || "Assigned"}{" "}
+                          {booking.operator.operatorCode
+                            ? `(${booking.operator.operatorCode})`
+                            : ""}{" "}
+                          {booking.operator.user?.phone
+                            ? `· ${booking.operator.user.phone}`
+                            : ""}
+                        </p>
+                      )}
+                      <p>
+                        <strong>Total Amount:</strong>{" "}
+                        <strong>{formatPKR(booking.totalPrice)}</strong> ({booking.quantity}{" "}
+                        {booking.rentalUnit})
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {booking.latestPayment && (
@@ -473,7 +527,7 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                       )}
                     </div>
 
-                    {isOwner && booking.latestPayment.status === "pending" && (
+                    {isProvider && booking.latestPayment.status === "pending" && (
                       <div className="db-inline-form" style={{ marginTop: "10px" }}>
                         <input
                           type="text"
@@ -592,7 +646,7 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                     Booking Slip / Invoice
                   </button>
 
-                  {isOwner && booking.status === "pending" && (
+                  {isProvider && booking.status === "pending" && (
                     <>
                       <button
                         type="button"
@@ -613,18 +667,18 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                     </>
                   )}
 
-                  {isOwner && booking.status === "accepted" && (
+                  {isProvider && booking.status === "accepted" && (
                     <button
                       type="button"
                       className="db-btn db-btn-primary"
                       disabled={busyId === booking._id}
                       onClick={() => handleStatusChange(booking._id, "in_progress")}
                     >
-                      Start Rental
+                      {isOperatorOnly ? "Start Job" : "Start Rental"}
                     </button>
                   )}
 
-                  {(isOwner || isFarmer) && booking.status === "in_progress" && (
+                  {(isProvider || isFarmer) && booking.status === "in_progress" && (
                     <button
                       type="button"
                       className="db-btn db-btn-primary"
@@ -635,7 +689,7 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                     </button>
                   )}
 
-                  {(isOwner || isFarmer) &&
+                  {(isProvider || isFarmer) &&
                     ["accepted", "in_progress", "completed"].includes(
                       booking.status,
                     ) && (
@@ -648,7 +702,7 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                       </button>
                     )}
 
-                  {(isFarmer || isOwner) &&
+                  {(isFarmer || isProvider) &&
                     ["pending", "accepted"].includes(booking.status) && (
                       <button
                         type="button"
@@ -693,7 +747,7 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                     </span>
                   )}
 
-                  {(isFarmer || isOwner) &&
+                  {(isFarmer || isProvider) &&
                     ["accepted", "in_progress", "completed"].includes(
                       booking.status,
                     ) && (

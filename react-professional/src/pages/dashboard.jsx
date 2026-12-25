@@ -8,6 +8,7 @@ import OperatorPanel from "../components/dashboard/OperatorPanel.jsx";
 import AdminPanel from "../components/dashboard/AdminPanel.jsx";
 import NotificationsPanel from "../components/dashboard/NotificationsPanel.jsx";
 import KycProfilePanel from "../components/dashboard/KycProfilePanel.jsx";
+import FarmerOperatorsPanel from "../components/dashboard/FarmerOperatorsPanel.jsx";
 import { useAuth } from "../context/useAuth.js";
 import { apiRequest, formatPKR } from "../utils/api.js";
 import { usePageSeo } from "../utils/useSeo.js";
@@ -33,6 +34,7 @@ export default function Dashboard() {
   const isAdmin = user?.role === "admin";
   const isOwner = user?.role === "owner";
   const isOperator = user?.role === "operator";
+  const isFarmer = user?.role === "farmer";
 
   async function loadDashboard() {
     if (!isAuthenticated || isAdmin) return;
@@ -212,6 +214,16 @@ export default function Dashboard() {
             </button>
           )}
 
+          {isFarmer && (
+            <button
+              type="button"
+              className={activeTab === "operators" ? "is-active" : ""}
+              onClick={() => setActiveTab("operators")}
+            >
+              Verified Operators
+            </button>
+          )}
+
           {isOperator ? (
             <button
               type="button"
@@ -263,6 +275,14 @@ export default function Dashboard() {
               <OwnerEquipmentPanel
                 equipment={myEquipment}
                 onRefresh={loadDashboard}
+              />
+            )}
+            {activeTab === "operators" && isFarmer && (
+              <FarmerOperatorsPanel
+                onBookingCreated={async (switchToBookings = false) => {
+                  await loadDashboard();
+                  if (switchToBookings) setActiveTab("bookings");
+                }}
               />
             )}
             {activeTab === "operator" && isOperator && (

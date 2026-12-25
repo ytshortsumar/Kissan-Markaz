@@ -473,9 +473,22 @@ export const getOperators = async (req, res) => {
       ];
     }
 
-    const operators = await Operator.find(filter)
-      .populate("user", "name phone whatsappNumber address isVerified profilePhoto")
-      .sort({ experienceYears: -1 });
+    const rawOperators = await Operator.find(filter)
+      .populate(
+        "user",
+        "userCode name phone whatsappNumber address district tehsil province isVerified profilePhoto accountStatus",
+      )
+      .sort({ experienceYears: -1 })
+      .lean();
+
+    const operators = rawOperators
+      .filter((op) => op.user && op.user.accountStatus !== "suspended")
+      .map((op) => ({
+        ...op,
+        machineryServices: (op.machineryServices || []).filter(
+          (srv) => srv.isActive !== false && srv.verificationStatus === "approved",
+        ),
+      }));
 
     return res.status(200).json({ operators });
   } catch (error) {

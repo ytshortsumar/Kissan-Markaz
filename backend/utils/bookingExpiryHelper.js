@@ -20,8 +20,9 @@ export async function expireStalePendingBookings() {
     status: "pending",
     createdAt: { $lte: cutoff },
   })
-    .select("_id bookingNumber farmer owner equipment")
+    .select("_id bookingNumber farmer owner operator requestedMachineryType equipment")
     .populate("equipment", "name")
+    .populate("operator", "user")
     .lean();
 
   if (staleBookings.length === 0) {
@@ -35,11 +36,11 @@ export async function expireStalePendingBookings() {
       { _id: bk._id, status: "pending" },
       {
         status: "expired",
-        cancellationReason: `Auto-expired: No owner response within ${expiryHours} hours`,
+        cancellationReason: `Auto-expired: No response within ${expiryHours} hours`,
         $push: {
           statusHistory: {
             status: "expired",
-            reason: `Auto-expired after ${expiryHours} hours without owner response`,
+            reason: `Auto-expired after ${expiryHours} hours without response`,
           },
         },
       },
@@ -49,25 +50,32 @@ export async function expireStalePendingBookings() {
     if (!updated) continue;
     expiredCount += 1;
 
+    const providerId = bk.owner || bk.operator?.user;
+    const itemName =
+      bk.equipment?.name ||
+      (bk.requestedMachineryType
+        ? `${bk.requestedMachineryType} operator service`
+        : "operator service");
+
     await Promise.all([
       createUserNotification({
         userId: bk.farmer,
         title: "Booking Request Expired",
-        message: `Your booking ${bk.bookingNumber || bk._id} for ${
-          bk.equipment?.name || "equipment"
-        } expired automatically because the owner did not respond within ${expiryHours} hours. You can book another machine.`,
+        message: `Your booking ${bk.bookingNumber || bk._id} for ${itemName} expired automatically because no response was received within ${expiryHours} hours. You can submit another booking.`,
         type: "booking",
         relatedBooking: bk._id,
       }),
-      createUserNotification({
-        userId: bk.owner,
-        title: "Pending Booking Expired",
-        message: `Booking request ${bk.bookingNumber || bk._id} for ${
-          bk.equipment?.name || "equipment"
-        } expired after ${expiryHours} hours without response.`,
-        type: "booking",
-        relatedBooking: bk._id,
-      }),
+      ...(providerId
+        ? [
+            createUserNotification({
+              userId: providerId,
+              title: "Pending Booking Expired",
+              message: `Booking request ${bk.bookingNumber || bk._id} for ${itemName} expired after ${expiryHours} hours without response.`,
+              type: "booking",
+              relatedBooking: bk._id,
+            }),
+          ]
+        : []),
     ]);
   }
 

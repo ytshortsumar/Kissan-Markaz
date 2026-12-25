@@ -732,12 +732,15 @@ export default function AdminPanel() {
       b.createdAt ? new Date(b.createdAt).toISOString().slice(0, 10) : "",
       b.startDate ? new Date(b.startDate).toISOString().slice(0, 10) : "",
       b.endDate ? new Date(b.endDate).toISOString().slice(0, 10) : "",
-      b.equipment?.equipmentCode || "",
-      b.equipment?.name || "",
+      b.equipment?.equipmentCode || b.requestedServiceCode || "",
+      b.equipment?.name ||
+        (b.bookingType === "operator"
+          ? `${CATEGORY_LABELS[b.requestedMachineryType] || b.requestedMachineryType || "Skilled"} Operator Service`
+          : ""),
       b.farmer?.userCode || "",
       b.farmer?.name || "",
-      b.owner?.userCode || "",
-      b.owner?.name || "",
+      b.owner?.userCode || b.operator?.operatorCode || "",
+      b.owner?.name || b.operator?.user?.name || "",
       b.status || "",
       b.paymentStatus || "",
       b.priceBreakdown?.rental ?? 0,
@@ -1371,12 +1374,51 @@ export default function AdminPanel() {
                             {(op.machineryServices || []).length} machinery service(s)
                           </strong>
                         </p>
+                        {((op.machineryServices && op.machineryServices.length > 0) ||
+                          (op.machineryTypes && op.machineryTypes.length > 0)) && (
+                          <div className="adm-summary-pills" style={{ marginTop: "8px" }}>
+                            {op.machineryServices && op.machineryServices.length > 0
+                              ? op.machineryServices.map((srv) => (
+                                  <span
+                                    key={srv._id || srv.serviceCode}
+                                    className={`adm-pill ${
+                                      srv.verificationStatus === "approved"
+                                        ? "adm-pill-ok"
+                                        : srv.verificationStatus === "rejected"
+                                          ? "adm-pill-bad"
+                                          : "adm-pill-warn"
+                                    }`}
+                                  >
+                                    {CATEGORY_LABELS[srv.machineryType] || srv.machineryType}
+                                    {srv.machineTitle ? ` (${srv.machineTitle})` : ""} ·{" "}
+                                    {formatPKR(
+                                      srv.pricePerDay ||
+                                        srv.pricePerHour ||
+                                        srv.pricePerAcre,
+                                    )}{" "}
+                                    · {(srv.verificationStatus || "pending").replace("_", " ")}
+                                  </span>
+                                ))
+                              : op.machineryTypes.map((mType) => (
+                                  <span key={mType} className="adm-pill">
+                                    {CATEGORY_LABELS[mType] || mType}
+                                  </span>
+                                ))}
+                          </div>
+                        )}
                       </div>
-                      <span
-                        className={`db-status db-status-${op.verificationStatus}`}
-                      >
-                        {op.verificationStatus.replace("_", " ")}
-                      </span>
+                      <div className="db-badges">
+                        <span
+                          className={`db-status db-status-${op.verificationStatus}`}
+                        >
+                          {op.verificationStatus.replace("_", " ")}
+                        </span>
+                        <span
+                          className={`db-status db-status-${opUser.accountStatus || "active"}`}
+                        >
+                          {opUser.accountStatus || "active"}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="db-card-actions">
@@ -1714,6 +1756,30 @@ export default function AdminPanel() {
                             >
                               Reject Operator
                             </button>
+                            {opUser._id && (
+                              <button
+                                type="button"
+                                className="db-btn db-btn-secondary"
+                                onClick={() =>
+                                  runAction(() =>
+                                    apiRequest(`/api/admin/users/${opUser._id}/status`, {
+                                      method: "PATCH",
+                                      body: {
+                                        accountStatus:
+                                          opUser.accountStatus === "suspended"
+                                            ? "active"
+                                            : "suspended",
+                                        reason: reasonVal,
+                                      },
+                                    }),
+                                  )
+                                }
+                              >
+                                {opUser.accountStatus === "suspended"
+                                  ? "Restore Account"
+                                  : "Suspend Account"}
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="db-btn db-btn-danger"
@@ -2119,10 +2185,17 @@ export default function AdminPanel() {
                             {b.bookingNumber || b._id.slice(-6)}
                             {b.equipment?.equipmentCode
                               ? ` · ${b.equipment.equipmentCode}`
-                              : ""}
+                              : b.requestedServiceCode
+                                ? ` · ${b.requestedServiceCode}`
+                                : b.operator?.operatorCode
+                                  ? ` · ${b.operator.operatorCode}`
+                                  : ""}
                             {b.createdAt ? ` · Booked ${formatDate(b.createdAt)}` : ""}
                           </span>
-                          <h3>{b.equipment?.name || "Equipment"}</h3>
+                          <h3>
+                            {b.equipment?.name ||
+                              `${CATEGORY_LABELS[b.requestedMachineryType] || b.requestedMachineryType || "Skilled"} Operator Service`}
+                          </h3>
                           <p className="db-meta">
                             {formatDate(b.startDate)} &rarr; {formatDate(b.endDate)} (
                             {b.quantity} {b.rentalUnit}) · Work Field:{" "}
@@ -2186,55 +2259,100 @@ export default function AdminPanel() {
                         />
                       </div>
 
-                      <div className="db-party-box">
-                        <div className="db-party-title">
-                          <strong>Equipment Owner / Hub</strong>
-                          <span className="db-mono">
-                            {b.owner?.userCode || "No ID"}
-                          </span>
+                      {b.bookingType === "operator" ? (
+                        <div className="db-party-box">
+                          <div className="db-party-title">
+                            <strong>Booked Skilled Operator</strong>
+                            <span className="db-mono">
+                              {b.operator?.operatorCode || "No ID"}
+                            </span>
+                          </div>
+                          <p>
+                            <strong>Name:</strong> {b.operator?.user?.name || "—"}
+                          </p>
+                          <p>
+                            <strong>Machinery Service:</strong>{" "}
+                            {CATEGORY_LABELS[b.requestedMachineryType] ||
+                              b.requestedMachineryType ||
+                              "—"}
+                            {b.requestedServiceCode ? ` (${b.requestedServiceCode})` : ""}
+                          </p>
+                          <p>
+                            <strong>Phone:</strong> {b.operator?.user?.phone || "Not provided"}
+                            {b.operator?.user?.whatsappNumber
+                              ? ` · WhatsApp: ${b.operator.user.whatsappNumber}`
+                              : ""}
+                          </p>
+                          <p>
+                            <strong>Service Area:</strong> {b.operator?.serviceArea || "—"}
+                          </p>
+                          <p>
+                            <strong>Total Payable:</strong>{" "}
+                            <strong>{formatPKR(b.totalPrice)}</strong> (1% Fee:{" "}
+                            {formatPKR(
+                              b.priceBreakdown?.platformFee ??
+                                Math.round((b.totalPrice || 0) * 0.01),
+                            )}
+                            )
+                          </p>
+                          <AdminContactLinks
+                            phone={b.operator?.user?.phone}
+                            whatsappNumber={b.operator?.user?.whatsappNumber}
+                            labelName={b.operator?.user?.name}
+                            refCode={b.bookingNumber}
+                          />
                         </div>
-                        <p>
-                          <strong>Name:</strong> {b.owner?.name || "—"}
-                          {b.owner?.ownerBusinessDetails?.businessName
-                            ? ` (${b.owner.ownerBusinessDetails.businessName})`
-                            : ""}
-                          {b.owner?.kycStatus && (
-                            <>
-                              {" "}
-                              <span className={`db-status db-status-${b.owner.kycStatus}`}>
-                                KYC: {b.owner.kycStatus.replace("_", " ")}
-                              </span>
-                            </>
-                          )}
-                        </p>
-                        <p>
-                          <strong>Phone:</strong> {b.owner?.phone || "Not provided"}
-                          {b.owner?.whatsappNumber
-                            ? ` · WhatsApp: ${b.owner.whatsappNumber}`
-                            : ""}
-                        </p>
-                        <p>
-                          <strong>Email:</strong> {b.owner?.email || "—"}
-                        </p>
-                        <p>
-                          <strong>Address:</strong> {ownerArea || "Not provided"}
-                        </p>
-                        <p>
-                          <strong>Total Payable:</strong>{" "}
-                          <strong>{formatPKR(b.totalPrice)}</strong> (1% Fee:{" "}
-                          {formatPKR(
-                            b.priceBreakdown?.platformFee ??
-                              Math.round((b.totalPrice || 0) * 0.01),
-                          )}
-                          )
-                        </p>
-                        <AdminContactLinks
-                          phone={b.owner?.phone}
-                          whatsappNumber={b.owner?.whatsappNumber}
-                          labelName={b.owner?.name}
-                          refCode={b.bookingNumber}
-                        />
-                      </div>
+                      ) : (
+                        <div className="db-party-box">
+                          <div className="db-party-title">
+                            <strong>Equipment Owner / Hub</strong>
+                            <span className="db-mono">
+                              {b.owner?.userCode || "No ID"}
+                            </span>
+                          </div>
+                          <p>
+                            <strong>Name:</strong> {b.owner?.name || "—"}
+                            {b.owner?.ownerBusinessDetails?.businessName
+                              ? ` (${b.owner.ownerBusinessDetails.businessName})`
+                              : ""}
+                            {b.owner?.kycStatus && (
+                              <>
+                                {" "}
+                                <span className={`db-status db-status-${b.owner.kycStatus}`}>
+                                  KYC: {b.owner.kycStatus.replace("_", " ")}
+                                </span>
+                              </>
+                            )}
+                          </p>
+                          <p>
+                            <strong>Phone:</strong> {b.owner?.phone || "Not provided"}
+                            {b.owner?.whatsappNumber
+                              ? ` · WhatsApp: ${b.owner.whatsappNumber}`
+                              : ""}
+                          </p>
+                          <p>
+                            <strong>Email:</strong> {b.owner?.email || "—"}
+                          </p>
+                          <p>
+                            <strong>Address:</strong> {ownerArea || "Not provided"}
+                          </p>
+                          <p>
+                            <strong>Total Payable:</strong>{" "}
+                            <strong>{formatPKR(b.totalPrice)}</strong> (1% Fee:{" "}
+                            {formatPKR(
+                              b.priceBreakdown?.platformFee ??
+                                Math.round((b.totalPrice || 0) * 0.01),
+                            )}
+                            )
+                          </p>
+                          <AdminContactLinks
+                            phone={b.owner?.phone}
+                            whatsappNumber={b.owner?.whatsappNumber}
+                            labelName={b.owner?.name}
+                            refCode={b.bookingNumber}
+                          />
+                        </div>
+                      )}
                     </div>
 
                     <div className="db-card-actions">

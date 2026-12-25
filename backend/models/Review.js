@@ -11,7 +11,10 @@ const reviewSchema = mongoose.Schema(
     equipment: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Equipment",
-      required: true,
+    },
+    operator: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Operator",
     },
     reviewer: {
       type: mongoose.Schema.Types.ObjectId,

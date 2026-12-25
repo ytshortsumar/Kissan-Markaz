@@ -1,7 +1,10 @@
 import mongoose from "mongoose";
 import Booking from "../../models/Booking.js";
 import Operator from "../../models/Operator.js";
-import { hasEquipmentConflict } from "../../utils/bookingHelper.js";
+import {
+  hasEquipmentConflict,
+  hasOperatorConflict,
+} from "../../utils/bookingHelper.js";
 import { acquireLock, releaseLock } from "../../utils/lockHelper.js";
 import { createUserNotification } from "../../utils/notifyHelper.js";
 
@@ -24,28 +27,29 @@ export const updateBookingStatus = async (req, res) => {
       return res.status(400).json({ message: "Target status is required" });
     }
 
-    const booking = await Booking.findById(bookingId).populate(
-      "equipment",
-      "name",
-    );
+    const booking = await Booking.findById(bookingId)
+      .populate("equipment", "name")
+      .populate("operator", "user operatorCode");
 
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
 
     const userId = String(req.user._id);
-    const isOwner = String(booking.owner) === userId;
+    const isOwner = Boolean(booking.owner) && String(booking.owner) === userId;
     const isFarmer = String(booking.farmer) === userId;
     const operatorProfile = await Operator.findOne({ user: req.user._id }).select(
       "_id",
     );
     const isAssignedOperator =
-      operatorProfile &&
-      booking.operator &&
-      String(booking.operator) === String(operatorProfile._id);
+      Boolean(operatorProfile) &&
+      Boolean(booking.operator) &&
+      String(booking.operator._id || booking.operator) === String(operatorProfile._id);
+    const isProvider =
+      isOwner || (booking.bookingType === "operator" && isAssignedOperator);
     const isAdmin = req.user.role === "admin";
 
-    if (!isOwner && !isFarmer && !isAssignedOperator && !isAdmin) {
+    if (!isProvider && !isFarmer && !isAssignedOperator && !isAdmin) {
       return res.status(403).json({
         message: "You do not have permission to update this booking",
       });
@@ -58,15 +62,15 @@ export const updateBookingStatus = async (req, res) => {
       });
     }
 
-    if (["accepted", "rejected"].includes(nextStatus) && !isOwner && !isAdmin) {
+    if (["accepted", "rejected"].includes(nextStatus) && !isProvider && !isAdmin) {
       return res.status(403).json({
-        message: "Only the equipment owner can accept or reject requests",
+        message: "Only the equipment owner or booked operator can accept or reject requests",
       });
     }
 
     if (
       nextStatus === "in_progress" &&
-      !isOwner &&
+      !isProvider &&
       !isAssignedOperator &&
       !isAdmin
     ) {
@@ -75,34 +79,58 @@ export const updateBookingStatus = async (req, res) => {
       });
     }
 
-    if (nextStatus === "cancelled" && !isFarmer && !isOwner && !isAdmin) {
+    if (nextStatus === "cancelled" && !isFarmer && !isProvider && !isAdmin) {
       return res.status(403).json({
-        message: "Only the farmer or owner can cancel this booking",
+        message: "Only the farmer, owner, or booked operator can cancel this booking",
       });
     }
 
     if (nextStatus === "accepted") {
-      lockKey = `booking:accept:${booking.equipment._id}`;
-      lockToken = await acquireLock(lockKey, 20_000);
-      if (!lockToken) {
-        return res.status(409).json({
-          message:
-            "Another confirmation for this machine is currently in progress. Please try again.",
-        });
-      }
+      if (booking.equipment) {
+        lockKey = `booking:accept:${booking.equipment._id}`;
+        lockToken = await acquireLock(lockKey, 20_000);
+        if (!lockToken) {
+          return res.status(409).json({
+            message:
+              "Another confirmation for this machine is currently in progress. Please try again.",
+          });
+        }
 
-      const conflict = await hasEquipmentConflict(
-        booking.equipment._id,
-        booking.startDate,
-        booking.endDate,
-        booking._id,
-      );
+        const conflict = await hasEquipmentConflict(
+          booking.equipment._id,
+          booking.startDate,
+          booking.endDate,
+          booking._id,
+        );
 
-      if (conflict) {
-        return res.status(409).json({
-          message:
-            "Cannot accept: another confirmed booking or blocked period overlaps these dates",
-        });
+        if (conflict) {
+          return res.status(409).json({
+            message:
+              "Cannot accept: another confirmed booking or blocked period overlaps these dates",
+          });
+        }
+      } else if (booking.operator) {
+        lockKey = `booking:accept:op:${booking.operator._id}`;
+        lockToken = await acquireLock(lockKey, 20_000);
+        if (!lockToken) {
+          return res.status(409).json({
+            message:
+              "Another confirmation for this operator is currently in progress. Please try again.",
+          });
+        }
+
+        const opConflict = await hasOperatorConflict(
+          booking.operator._id,
+          booking.startDate,
+          booking.endDate,
+          booking._id,
+        );
+        if (opConflict) {
+          return res.status(409).json({
+            message:
+              "Cannot accept: this operator already has another confirmed booking on these dates",
+          });
+        }
       }
     }
 
@@ -132,16 +160,24 @@ export const updateBookingStatus = async (req, res) => {
       });
     }
 
-    const notifyUserId = isOwner ? booking.farmer : booking.owner;
-    await createUserNotification({
-      userId: notifyUserId,
-      title: `Booking ${nextStatus.replace("_", " ")}`,
-      message: `Booking ${booking.bookingNumber || booking._id} for ${
-        booking.equipment?.name || "equipment"
-      } is now ${nextStatus.replace("_", " ")}.`,
-      type: "booking",
-      relatedBooking: booking._id,
-    });
+    const notifyUserId =
+      isProvider || isAssignedOperator
+        ? booking.farmer
+        : booking.owner || booking.operator?.user;
+    const itemLabel =
+      booking.equipment?.name ||
+      (booking.requestedMachineryType
+        ? `${booking.requestedMachineryType} operator service`
+        : "operator service");
+    if (notifyUserId) {
+      await createUserNotification({
+        userId: notifyUserId,
+        title: `Booking ${nextStatus.replace("_", " ")}`,
+        message: `Booking ${booking.bookingNumber || booking._id} for ${itemLabel} is now ${nextStatus.replace("_", " ")}.`,
+        type: "booking",
+        relatedBooking: booking._id,
+      });
+    }
 
     return res.status(200).json({
       message: `Booking ${nextStatus} successfully`,
@@ -256,10 +292,19 @@ export const addBookingEvidence = async (req, res) => {
       return res.status(404).json({ message: "Booking not found" });
     }
 
+    const operatorProfile = await Operator.findOne({ user: req.user._id }).select(
+      "_id",
+    );
+    const isAssignedOperator =
+      Boolean(operatorProfile) &&
+      Boolean(booking.operator) &&
+      String(booking.operator) === String(operatorProfile._id);
+
     const userId = String(req.user._id);
     const isParticipant =
       String(booking.farmer) === userId ||
-      String(booking.owner) === userId ||
+      (Boolean(booking.owner) && String(booking.owner) === userId) ||
+      isAssignedOperator ||
       req.user.role === "admin";
 
     if (!isParticipant) {

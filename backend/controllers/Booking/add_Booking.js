@@ -6,6 +6,7 @@ import { acquireLock, releaseLock } from "../../utils/lockHelper.js";
 import { validateDgKhanDivision } from "../../utils/regionHelper.js";
 import {
   hasEquipmentConflict,
+  hasOperatorConflict,
   calculatePriceBreakdown,
 } from "../../utils/bookingHelper.js";
 
@@ -16,15 +17,16 @@ export const quoteBooking = async (req, res) => {
   try {
     const equipmentId = req.body.equipment;
     const operatorId = req.body.operator || null;
+    const machineryType = req.body.machineryType?.trim().toLowerCase() || "";
     const startDate = req.body.startDate;
     const endDate = req.body.endDate;
     const rentalUnit = req.body.rentalUnit || "day";
     const quantity = req.body.quantity;
     const acres = req.body.acres;
 
-    if (!equipmentId || !startDate || !endDate) {
+    if ((!equipmentId && !operatorId) || !startDate || !endDate) {
       return res.status(400).json({
-        message: "Equipment, start date, and end date are required",
+        message: "Equipment or operator, start date, and end date are required",
       });
     }
 
@@ -41,21 +43,35 @@ export const quoteBooking = async (req, res) => {
       });
     }
 
-    const equipmentDoc = await Equipment.findById(equipmentId);
-    if (!equipmentDoc) {
-      return res.status(404).json({ message: "Equipment not found" });
+    let equipmentDoc = null;
+    if (equipmentId) {
+      equipmentDoc = await Equipment.findById(equipmentId);
+      if (!equipmentDoc) {
+        return res.status(404).json({ message: "Equipment not found" });
+      }
     }
 
     const operatorDoc = operatorId ? await Operator.findById(operatorId) : null;
-    const conflict = await hasEquipmentConflict(
-      equipmentDoc._id,
-      parsedStartDate,
-      parsedEndDate,
-    );
+    if (!equipmentDoc && !operatorDoc) {
+      return res.status(404).json({ message: "Operator not found" });
+    }
+
+    const conflict = equipmentDoc
+      ? await hasEquipmentConflict(
+          equipmentDoc._id,
+          parsedStartDate,
+          parsedEndDate,
+        )
+      : await hasOperatorConflict(
+          operatorDoc._id,
+          parsedStartDate,
+          parsedEndDate,
+        );
 
     const { unitCount, priceBreakdown } = calculatePriceBreakdown({
       equipment: equipmentDoc,
       operator: operatorDoc,
+      machineryType,
       startDate: parsedStartDate,
       endDate: parsedEndDate,
       rentalUnit,
@@ -91,13 +107,16 @@ export const addBooking = async (req, res) => {
   try {
     if (req.user.role !== "farmer") {
       return res.status(403).json({
-        message: "Only farmer accounts can request equipment bookings",
+        message: "Only farmer accounts can request equipment or operator bookings",
       });
     }
 
     const farmer = req.user._id;
     const equipmentId = req.body.equipment;
     const operatorId = req.body.operator || undefined;
+    const operatorServiceId = req.body.operatorServiceId || undefined;
+    const requestedMachineryType =
+      req.body.machineryType?.trim().toLowerCase() || "";
     const startDate = req.body.startDate;
     const endDate = req.body.endDate;
     const rentalUnit = req.body.rentalUnit || "day";
@@ -105,10 +124,18 @@ export const addBooking = async (req, res) => {
     const acres = req.body.acres ? Number(req.body.acres) : undefined;
     const fieldLocation = req.body.fieldLocation?.trim();
 
-    if (!equipmentId || !startDate || !endDate || !fieldLocation) {
+    const isOperatorOnly =
+      req.body.bookingType === "operator" || (!equipmentId && Boolean(operatorId));
+
+    if (
+      (!equipmentId && !operatorId) ||
+      !startDate ||
+      !endDate ||
+      !fieldLocation
+    ) {
       return res.status(400).json({
         message:
-          "Equipment, start date, end date, and field location are required",
+          "Equipment or operator, start date, end date, and field location are required",
       });
     }
 
@@ -127,7 +154,6 @@ export const addBooking = async (req, res) => {
       });
     }
 
-    // 1. Enforce strict 1-minute cooldown between booking submissions per user
     const cooldownCutoff = new Date(Date.now() - BOOKING_COOLDOWN_MS);
     const recentBooking = await Booking.findOne({
       farmer,
@@ -178,6 +204,131 @@ export const addBooking = async (req, res) => {
       });
     }
 
+    const bookingNumber = `KM-${Date.now().toString().slice(-6)}-${Math.floor(
+      100 + Math.random() * 900,
+    )}`;
+
+    if (isOperatorOnly) {
+      const operatorDoc = await Operator.findById(operatorId).populate(
+        "user",
+        "name accountStatus",
+      );
+      if (
+        !operatorDoc ||
+        operatorDoc.verificationStatus !== "approved" ||
+        operatorDoc.isAvailable === false ||
+        operatorDoc.user?.accountStatus === "suspended"
+      ) {
+        return res.status(404).json({
+          message: "Selected operator is currently not available or suspended",
+        });
+      }
+
+      if (String(operatorDoc.user?._id) === String(farmer)) {
+        return res.status(400).json({
+          message: "You cannot book yourself as an operator",
+        });
+      }
+
+      const duplicatePendingOp = await Booking.findOne({
+        farmer,
+        operator: operatorDoc._id,
+        bookingType: "operator",
+        status: "pending",
+        startDate: { $lt: parsedEndDate },
+        endDate: { $gt: parsedStartDate },
+      }).select("bookingNumber");
+
+      if (duplicatePendingOp) {
+        return res.status(409).json({
+          message: `You already have a pending operator request (${duplicatePendingOp.bookingNumber}) for these dates.`,
+        });
+      }
+
+      const opConflict = await hasOperatorConflict(
+        operatorDoc._id,
+        parsedStartDate,
+        parsedEndDate,
+      );
+      if (opConflict) {
+        return res.status(409).json({
+          message: "This operator is already booked on the selected dates",
+        });
+      }
+
+      const services = Array.isArray(operatorDoc.machineryServices)
+        ? operatorDoc.machineryServices
+        : [];
+      const matchedService =
+        (operatorServiceId &&
+          services.find((s) => String(s._id) === String(operatorServiceId))) ||
+        (requestedMachineryType &&
+          services.find(
+            (s) =>
+              s.machineryType === requestedMachineryType &&
+              s.isActive !== false &&
+              s.verificationStatus === "approved",
+          )) ||
+        services.find(
+          (s) => s.isActive !== false && s.verificationStatus === "approved",
+        ) ||
+        null;
+
+      const effectiveType =
+        matchedService?.machineryType || requestedMachineryType || "tractor";
+
+      const { unitCount, priceBreakdown } = calculatePriceBreakdown({
+        equipment: null,
+        operator: operatorDoc,
+        machineryType: effectiveType,
+        startDate: parsedStartDate,
+        endDate: parsedEndDate,
+        rentalUnit,
+        quantity,
+        acres,
+      });
+
+      const bookingCreated = await Booking.create({
+        bookingNumber,
+        bookingType: "operator",
+        farmer,
+        operator: operatorDoc._id,
+        operatorServiceId: matchedService?._id,
+        requestedMachineryType: effectiveType,
+        requestedServiceCode: matchedService?.serviceCode,
+        startDate: parsedStartDate,
+        endDate: parsedEndDate,
+        rentalUnit,
+        quantity: unitCount,
+        acres,
+        fieldLocation,
+        operatorIncluded: true,
+        fuelIncluded: false,
+        priceBreakdown,
+        totalPrice: priceBreakdown.total,
+        statusHistory: [
+          {
+            status: "pending",
+            changedBy: farmer,
+            reason: `Operator-only booking requested (${effectiveType})`,
+          },
+        ],
+      });
+
+      await createUserNotification({
+        userId: operatorDoc.user._id,
+        title: "New Operator Booking Request",
+        message: `Booking ${bookingNumber} requested for ${effectiveType} operator service at ${fieldLocation}.`,
+        type: "booking",
+        relatedBooking: bookingCreated._id,
+      });
+
+      return res.status(201).json({
+        message: "Operator Booking Request Sent Successfully",
+        booking: bookingCreated,
+      });
+    }
+
     const equipmentDoc = await Equipment.findById(equipmentId);
     if (!equipmentDoc) {
       return res.status(404).json({ message: "Equipment not found" });
@@ -199,7 +350,6 @@ export const addBooking = async (req, res) => {
       });
     }
 
-    // 2. Prevent duplicate pending booking by same farmer for same machine & overlapping dates
     const duplicatePending = await Booking.findOne({
       farmer,
       equipment: equipmentDoc._id,
@@ -214,7 +364,6 @@ export const addBooking = async (req, res) => {
       });
     }
 
-    // 3. Prevent booking over confirmed bookings or owner-blocked dates
     const conflict = await hasEquipmentConflict(
       equipmentDoc._id,
       parsedStartDate,
@@ -228,8 +377,15 @@ export const addBooking = async (req, res) => {
       });
     }
 
-    const operatorDoc = operatorId ? await Operator.findById(operatorId) : null;
-    if (operatorId && (!operatorDoc || operatorDoc.verificationStatus !== "approved")) {
+    const operatorDoc = operatorId
+      ? await Operator.findById(operatorId).populate("user", "accountStatus")
+      : null;
+    if (
+      operatorId &&
+      (!operatorDoc ||
+        operatorDoc.verificationStatus !== "approved" ||
+        operatorDoc.user?.accountStatus === "suspended")
+    ) {
       return res.status(404).json({
         message: "Selected operator is not available or not verified",
       });
@@ -245,12 +401,9 @@ export const addBooking = async (req, res) => {
       acres,
     });
 
-    const bookingNumber = `KM-${Date.now().toString().slice(-6)}-${Math.floor(
-      100 + Math.random() * 900,
-    )}`;
-
     const bookingCreated = await Booking.create({
       bookingNumber,
+      bookingType: "equipment",
       farmer,
       owner: equipmentDoc.owner,
       equipment: equipmentDoc._id,

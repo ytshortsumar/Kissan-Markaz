@@ -61,8 +61,11 @@ export const getMyBookings = async (req, res) => {
       .populate("owner", "userCode name phone whatsappNumber email address tehsil district province ownerBusinessDetails kycStatus")
       .populate({
         path: "operator",
-        select: "operatorCode serviceArea experienceYears",
-        populate: { path: "user", select: "userCode name phone whatsappNumber" },
+        select: "operatorCode serviceArea experienceYears machineryServices",
+        populate: {
+          path: "user",
+          select: "userCode name phone whatsappNumber email address tehsil district province",
+        },
       })
       .sort({ createdAt: -1 });
 
@@ -92,8 +95,11 @@ export const getBookingById = async (req, res) => {
       .populate("owner", "userCode name phone whatsappNumber email address tehsil district province ownerBusinessDetails kycStatus")
       .populate({
         path: "operator",
-        select: "operatorCode serviceArea experienceYears",
-        populate: { path: "user", select: "userCode name phone whatsappNumber" },
+        select: "operatorCode serviceArea experienceYears machineryServices",
+        populate: {
+          path: "user",
+          select: "userCode name phone whatsappNumber email address tehsil district province",
+        },
       })
       .populate("statusHistory.changedBy", "name role");
 

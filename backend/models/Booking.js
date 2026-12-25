@@ -6,6 +6,11 @@ const bookingSchema = mongoose.Schema(
       type: String,
       unique: true,
     },
+    bookingType: {
+      type: String,
+      enum: ["equipment", "operator"],
+      default: "equipment",
+    },
     farmer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -14,16 +19,32 @@ const bookingSchema = mongoose.Schema(
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      required: function () {
+        return this.bookingType !== "operator";
+      },
     },
     equipment: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Equipment",
-      required: true,
+      required: function () {
+        return this.bookingType !== "operator";
+      },
     },
     operator: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Operator",
+    },
+    operatorServiceId: {
+      type: mongoose.Schema.Types.ObjectId,
+    },
+    requestedMachineryType: {
+      type: String,
+      trim: true,
+      lowercase: true,
+    },
+    requestedServiceCode: {
+      type: String,
+      trim: true,
     },
     startDate: {
       type: Date,

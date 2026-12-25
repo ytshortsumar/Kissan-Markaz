@@ -13,14 +13,17 @@ export const addReview = async (req, res) => {
       });
     }
 
-    const booking = await Booking.findById(bookingId);
+    const booking = await Booking.findById(bookingId).populate(
+      "operator",
+      "user",
+    );
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
 
     if (String(booking.farmer) !== String(req.user._id)) {
       return res.status(403).json({
-        message: "Only the farmer who booked this equipment can leave a review",
+        message: "Only the farmer who booked this service can leave a review",
       });
     }
 
@@ -37,11 +40,13 @@ export const addReview = async (req, res) => {
       });
     }
 
+    const reviewee = booking.owner || booking.operator?.user;
     const reviewCreated = await Review.create({
       booking: booking._id,
-      equipment: booking.equipment,
+      ...(booking.equipment ? { equipment: booking.equipment } : {}),
+      ...(booking.operator?._id ? { operator: booking.operator._id } : {}),
       reviewer: req.user._id,
-      reviewee: booking.owner,
+      reviewee,
       rating,
       comment,
     });
