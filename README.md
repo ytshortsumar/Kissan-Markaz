@@ -179,6 +179,13 @@ Built by students at **COMSATS University Islamabad, Sahiwal Campus**:
 ## Customer Support
 
 Have a question, verification request, or issue on **Kissan Markaz**?
-- **Customer Support Email:** [ytshortsumar@gmail.com](mailto:ytshortsumar@gmail.com)
+- **Customer Support Email:** [onlinemanagerhi@gmail.com](mailto:onlinemanagerhi@gmail.com)
 - **Phone / WhatsApp Helpline:** `0332-6497663`
 - **Website Support Page:** [https://kissanmarkaz-website.web.app/about](https://kissanmarkaz-website.web.app/about)
+
+---
+
+## License & Copyright
+
+**All Rights Reserved.** Copyright © 2026 **Umar Farooq Bhatti**.  
+This repository is published for educational, academic, and portfolio showcase purposes. No part of this codebase may be copied, redistributed, or used commercially without explicit written permission from the author. See [`LICENSE`](LICENSE) for details.

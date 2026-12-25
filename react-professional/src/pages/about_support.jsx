@@ -10,7 +10,7 @@ export default function AboutSupport() {
   usePageSeo({
     title: "About & Customer Support — Kissan Markaz",
     description:
-      "Meet Umar Farooq Bhatti and Soban Rasheed from COMSATS University Islamabad, Sahiwal Campus, creators of Kissan Markaz. Contact customer support at ytshortsumar@gmail.com or 0332-6497663.",
+      "Meet Umar Farooq Bhatti and Soban Rasheed from COMSATS University Islamabad, Sahiwal Campus, creators of Kissan Markaz. Contact customer support at onlinemanagerhi@gmail.com or 0332-6497663.",
     canonicalPath: "/about",
   });
 
@@ -46,11 +46,11 @@ export default function AboutSupport() {
           <div className="about-support-grid">
             <div className="about-contact-card">
               <span className="about-contact-label">Email Support</span>
-              <a href="mailto:ytshortsumar@gmail.com" className="about-contact-value">
-                ytshortsumar@gmail.com
+              <a href="mailto:onlinemanagerhi@gmail.com" className="about-contact-value">
+                onlinemanagerhi@gmail.com
               </a>
               <p>Send screenshots, booking IDs (KM-...), or verification inquiries.</p>
-              <a href="mailto:ytshortsumar@gmail.com" className="info-btn-primary about-inline-btn">
+              <a href="mailto:onlinemanagerhi@gmail.com" className="info-btn-primary about-inline-btn">
                 Send Email
               </a>
             </div>
