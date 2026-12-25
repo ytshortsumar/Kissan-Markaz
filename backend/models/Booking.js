@@ -85,6 +85,8 @@ const bookingSchema = mongoose.Schema(
       rental: { type: Number, default: 0 },
       operator: { type: Number, default: 0 },
       platformFee: { type: Number, default: 0 },
+      ownerPayable: { type: Number, default: 0 },
+      operatorPayable: { type: Number, default: 0 },
       total: { type: Number, default: 0 },
     },
     totalPrice: {
@@ -110,6 +112,16 @@ const bookingSchema = mongoose.Schema(
       type: String,
       enum: ["unpaid", "pending", "paid", "refunded"],
       default: "unpaid",
+    },
+    ownerPaymentStatus: {
+      type: String,
+      enum: ["unpaid", "pending", "paid", "not_applicable"],
+      default: "unpaid",
+    },
+    operatorPaymentStatus: {
+      type: String,
+      enum: ["unpaid", "pending", "paid", "not_applicable"],
+      default: "not_applicable",
     },
     cancellationReason: {
       type: String,

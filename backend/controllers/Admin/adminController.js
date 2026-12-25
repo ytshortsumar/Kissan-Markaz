@@ -887,18 +887,29 @@ export const getAdminBookings = async (req, res) => {
         : [[], []];
 
     const latestPaymentByBooking = new Map();
+    const ownerPaymentByBooking = new Map();
+    const operatorPaymentByBooking = new Map();
     for (const p of payments) {
       const k = String(p.booking);
       if (!latestPaymentByBooking.has(k)) latestPaymentByBooking.set(k, p);
+      const role = p.recipientRole || "owner";
+      if (role === "operator" && !operatorPaymentByBooking.has(k)) {
+        operatorPaymentByBooking.set(k, p);
+      } else if (role === "owner" && !ownerPaymentByBooking.has(k)) {
+        ownerPaymentByBooking.set(k, p);
+      }
     }
     const reviewByBooking = new Map(reviews.map((r) => [String(r.booking), r]));
 
     const bookings = rawBookings.map((b) => {
       const plain = typeof b.toObject === "function" ? b.toObject() : { ...b };
+      const k = String(plain._id);
       return {
         ...plain,
-        latestPayment: latestPaymentByBooking.get(String(plain._id)) || null,
-        myReview: reviewByBooking.get(String(plain._id)) || null,
+        latestPayment: latestPaymentByBooking.get(k) || null,
+        ownerPayment: ownerPaymentByBooking.get(k) || null,
+        operatorPayment: operatorPaymentByBooking.get(k) || null,
+        myReview: reviewByBooking.get(k) || null,
       };
     });
 

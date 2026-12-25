@@ -36,6 +36,7 @@ export default function ProductDetails() {
   const [quantity, setQuantity] = useState("");
   const [acres, setAcres] = useState("");
   const [fieldLocation, setFieldLocation] = useState("");
+  const [needOperator, setNeedOperator] = useState(false);
   const [selectedOperator, setSelectedOperator] = useState("");
   const [detectingField, setDetectingField] = useState(false);
 
@@ -690,109 +691,117 @@ export default function ProductDetails() {
                     />
                   </div>
 
-                  {!equipment.operatorIncluded && operators.length > 0 && (
+                  {!equipment.operatorIncluded && (
                     <div className="pd-field">
-                      <label htmlFor="bk-operator">Add Skilled Operator (Optional)</label>
-                      <select
-                        id="bk-operator"
-                        value={selectedOperator}
-                        onChange={(e) => setSelectedOperator(e.target.value)}
-                      >
-                        <option value="">No extra operator needed</option>
-                        {operators.map((op) => {
-                          const matchedSrv = (op.machineryServices || []).find(
-                            (s) =>
-                              s.machineryType === equipment.category &&
-                              s.isActive !== false &&
-                              s.verificationStatus === "approved",
-                          );
-                          const displayRate =
-                            matchedSrv?.pricePerDay ||
-                            matchedSrv?.pricePerHour ||
-                            matchedSrv?.pricePerAcre ||
-                            op.pricePerDay ||
-                            op.pricePerHour ||
-                            0;
-                          return (
-                            <option key={op._id} value={op._id}>
-                              {op.user?.name || "Operator"} — {op.serviceArea} (
-                              {matchedSrv
-                                ? `${CATEGORY_LABELS[equipment.category] || equipment.category} Specialist · `
-                                : ""}
-                              {formatPKR(displayRate)})
-                            </option>
-                          );
-                        })}
-                      </select>
+                      <label>Operator Choice</label>
+                      <div className="pd-op-toggle" role="group" aria-label="Operator option">
+                        <button
+                          type="button"
+                          className={!needOperator ? "is-active" : ""}
+                          onClick={() => {
+                            setNeedOperator(false);
+                            setSelectedOperator("");
+                            setQuote(null);
+                          }}
+                        >
+                          I don&apos;t need an operator
+                        </button>
+                        <button
+                          type="button"
+                          className={needOperator ? "is-active" : ""}
+                          disabled={operators.length === 0}
+                          onClick={() => {
+                            setNeedOperator(true);
+                            setQuote(null);
+                          }}
+                        >
+                          Add verified operator ({operators.length})
+                        </button>
+                      </div>
+                      {operators.length === 0 && (
+                        <p className="pd-muted" style={{ fontSize: "12px", marginTop: "4px" }}>
+                          No separate operators available right now — booking will be machinery only.
+                        </p>
+                      )}
 
-                      {(() => {
-                        const pickedOp = operators.find(
-                          (o) => o._id === selectedOperator,
-                        );
-                        if (!pickedOp) return null;
-                        const matchedSrv = (pickedOp.machineryServices || []).find(
-                          (s) =>
-                            s.machineryType === equipment.category &&
-                            s.isActive !== false,
-                        );
-                        if (!matchedSrv) return null;
-                        return (
-                          <div
-                            style={{
-                              marginTop: "8px",
-                              padding: "10px",
-                              borderRadius: "8px",
-                              border: "1px solid #d5e1d8",
-                              background: "#f7faf7",
-                              fontSize: "12.5px",
+                      {needOperator && operators.length > 0 && (
+                        <>
+                          <select
+                            id="bk-operator"
+                            style={{ marginTop: "8px" }}
+                            value={selectedOperator}
+                            onChange={(e) => {
+                              setSelectedOperator(e.target.value);
+                              setQuote(null);
                             }}
+                            required={needOperator}
                           >
-                            <strong>
-                              {matchedSrv.machineTitle ||
-                                CATEGORY_LABELS[matchedSrv.machineryType] ||
-                                "Operator Service"}
-                            </strong>{" "}
-                            · {matchedSrv.experienceYears || 0} yr(s) experience
-                            {matchedSrv.description && (
-                              <p style={{ margin: "4px 0 0", color: "#4f5f52" }}>
-                                {matchedSrv.description}
-                              </p>
-                            )}
-                            {Array.isArray(matchedSrv.images) &&
-                              matchedSrv.images.length > 0 && (
-                                <div
-                                  style={{
-                                    display: "flex",
-                                    gap: "6px",
-                                    flexWrap: "wrap",
-                                    marginTop: "6px",
-                                  }}
-                                >
-                                  {matchedSrv.images.slice(0, 4).map((url, idx) => (
-                                    <a
-                                      key={idx}
-                                      href={url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                    >
-                                      <img
-                                        src={url}
-                                        alt={`Operator ${idx + 1}`}
-                                        style={{
-                                          width: "52px",
-                                          height: "40px",
-                                          objectFit: "cover",
-                                          borderRadius: "6px",
-                                          border: "1px solid #d5e1d8",
-                                        }}
-                                      />
-                                    </a>
-                                  ))}
-                                </div>
-                              )}
-                          </div>
-                        );
-                      })()}
+                            <option value="">Choose a verified operator...</option>
+                            {operators.map((op) => {
+                              const matchedSrv = (op.machineryServices || []).find(
+                                (s) =>
+                                  s.machineryType === equipment.category &&
+                                  s.isActive !== false &&
+                                  s.verificationStatus === "approved",
+                              );
+                              const displayRate =
+                                matchedSrv?.pricePerDay ||
+                                matchedSrv?.pricePerHour ||
+                                matchedSrv?.pricePerAcre ||
+                                op.pricePerDay ||
+                                op.pricePerHour ||
+                                0;
+                              return (
+                                <option key={op._id} value={op._id}>
+                                  {op.user?.name || "Operator"} — {op.serviceArea} (
+                                  {matchedSrv
+                                    ? `${CATEGORY_LABELS[equipment.category] || equipment.category} · `
+                                    : ""}
+                                  {formatPKR(displayRate)})
+                                </option>
+                              );
+                            })}
+                          </select>
+
+                          {(() => {
+                            const pickedOp = operators.find(
+                              (o) => o._id === selectedOperator,
+                            );
+                            if (!pickedOp) return null;
+                            const matchedSrv = (pickedOp.machineryServices || []).find(
+                              (s) =>
+                                s.machineryType === equipment.category &&
+                                s.isActive !== false,
+                            );
+                            if (!matchedSrv) return null;
+                            return (
+                              <div className="pd-op-preview">
+                                <strong>
+                                  {matchedSrv.machineTitle ||
+                                    CATEGORY_LABELS[matchedSrv.machineryType] ||
+                                    "Operator Service"}
+                                </strong>{" "}
+                                · {matchedSrv.experienceYears || 0} yr(s) experience
+                                {Array.isArray(matchedSrv.images) &&
+                                  matchedSrv.images.length > 0 && (
+                                    <div className="pd-op-preview-imgs">
+                                      {matchedSrv.images.slice(0, 4).map((url, idx) => (
+                                        <a
+                                          key={idx}
+                                          href={url}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                        >
+                                          <img src={url} alt={`Operator ${idx + 1}`} />
+                                        </a>
+                                      ))}
+                                    </div>
+                                  )}
+                              </div>
+                            );
+                          })()}
+                        </>
+                      )}
                     </div>
                   )}
 
@@ -833,6 +842,18 @@ export default function ProductDetails() {
                         <span>Platform fee (1%)</span>
                         <span>{formatPKR(quote.priceBreakdown.platformFee)}</span>
                       </div>
+                      {quote.priceBreakdown.operatorPayable > 0 && (
+                        <>
+                          <div className="pd-quote-row pd-quote-split">
+                            <span>Payable to Machine Owner</span>
+                            <strong>{formatPKR(quote.priceBreakdown.ownerPayable)}</strong>
+                          </div>
+                          <div className="pd-quote-row pd-quote-split">
+                            <span>Payable to Operator</span>
+                            <strong>{formatPKR(quote.priceBreakdown.operatorPayable)}</strong>
+                          </div>
+                        </>
+                      )}
                       <div className="pd-quote-total">
                         <span>Estimated Total</span>
                         <strong>{formatPKR(quote.priceBreakdown.total)}</strong>

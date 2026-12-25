@@ -163,12 +163,23 @@ export const calculatePriceBreakdown = ({
   const platformFee = Math.round((rental + operatorCost) * 0.01);
   const total = rental + operatorCost + platformFee;
 
+  // Split 1% platform fee proportionally so ownerPayable + operatorPayable === total
+  const ownerPlatformFee =
+    rental > 0 ? Math.min(platformFee, Math.round(rental * 0.01)) : 0;
+  const operatorPlatformFee =
+    operatorCost > 0 ? Math.max(0, platformFee - ownerPlatformFee) : 0;
+
+  const ownerPayable = rental > 0 ? rental + ownerPlatformFee : 0;
+  const operatorPayable = operatorCost > 0 ? operatorCost + operatorPlatformFee : 0;
+
   return {
     unitCount,
     priceBreakdown: {
       rental,
       operator: operatorCost,
       platformFee,
+      ownerPayable,
+      operatorPayable,
       total,
     },
   };

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import SubmittedBanner from "../SubmittedBanner.jsx";
+import { useAuth } from "../../context/useAuth.js";
 import {
   apiRequest,
   CATEGORY_LABELS,
@@ -7,6 +9,8 @@ import {
 } from "../../utils/api.js";
 
 export default function FarmerOperatorsPanel({ onBookingCreated }) {
+  const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
   const [operators, setOperators] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -50,6 +54,14 @@ export default function FarmerOperatorsPanel({ onBookingCreated }) {
   }, []);
 
   function openBookingForm(op, srv = null) {
+    if (!isAuthenticated) {
+      navigate("/login");
+      return;
+    }
+    if (user?.role !== "farmer") {
+      setError("Only Farmer accounts can submit operator booking requests.");
+      return;
+    }
     const defaultService =
       srv ||
       (op.machineryServices && op.machineryServices[0]) ||

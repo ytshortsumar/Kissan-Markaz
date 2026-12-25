@@ -17,10 +17,19 @@ async function attachBookingMeta(bookings) {
   ]);
 
   const latestByBooking = new Map();
+  const ownerPayByBooking = new Map();
+  const operatorPayByBooking = new Map();
+
   for (const p of payments) {
     const key = String(p.booking);
     if (!latestByBooking.has(key)) {
       latestByBooking.set(key, p);
+    }
+    const role = p.recipientRole || "owner";
+    if (role === "operator" && !operatorPayByBooking.has(key)) {
+      operatorPayByBooking.set(key, p);
+    } else if (role === "owner" && !ownerPayByBooking.has(key)) {
+      ownerPayByBooking.set(key, p);
     }
   }
 
@@ -28,10 +37,13 @@ async function attachBookingMeta(bookings) {
 
   return bookings.map((b) => {
     const plain = typeof b.toObject === "function" ? b.toObject() : { ...b };
+    const key = String(plain._id);
     return {
       ...plain,
-      latestPayment: latestByBooking.get(String(plain._id)) || null,
-      myReview: reviewByBooking.get(String(plain._id)) || null,
+      latestPayment: latestByBooking.get(key) || null,
+      ownerPayment: ownerPayByBooking.get(key) || null,
+      operatorPayment: operatorPayByBooking.get(key) || null,
+      myReview: reviewByBooking.get(key) || null,
     };
   });
 }

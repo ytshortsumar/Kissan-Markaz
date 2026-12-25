@@ -4,8 +4,29 @@ import Booking from "../../models/Booking.js";
 import { acquireLock, releaseLock } from "../../utils/lockHelper.js";
 import { createUserNotification } from "../../utils/notifyHelper.js";
 
+function computeOverallBookingPaymentStatus(booking) {
+  const ownerRequired =
+    Boolean(booking.owner) &&
+    (booking.priceBreakdown?.ownerPayable ??
+      (booking.bookingType !== "operator" ? booking.totalPrice : 0)) > 0;
+  const operatorRequired =
+    Boolean(booking.operator) &&
+    (booking.priceBreakdown?.operatorPayable ??
+      (booking.bookingType === "operator" ? booking.totalPrice : 0)) > 0;
+
+  const statuses = [];
+  if (ownerRequired) statuses.push(booking.ownerPaymentStatus || "unpaid");
+  if (operatorRequired) statuses.push(booking.operatorPaymentStatus || "unpaid");
+
+  if (statuses.length === 0) return "unpaid";
+  if (statuses.every((s) => s === "paid")) return "paid";
+  if (statuses.some((s) => s === "pending" || s === "paid")) return "pending";
+  return "unpaid";
+}
+
 export const addPayment = async (req, res) => {
   const bookingId = req.body.booking;
+  const requestedRole = req.body.recipientRole;
   const method = req.body.method || "cash";
   const transactionId = req.body.transactionId?.trim();
   const proofImage = req.body.proofImage?.trim();
@@ -15,6 +36,10 @@ export const addPayment = async (req, res) => {
 
   if (!bookingId) {
     return res.status(400).json({ message: "Booking is required" });
+  }
+
+  if (requestedRole && !["owner", "operator"].includes(requestedRole)) {
+    return res.status(400).json({ message: "Invalid payment recipient role" });
   }
 
   if (!["cash", "jazzcash", "easypaisa", "bank_transfer"].includes(method)) {
@@ -28,7 +53,7 @@ export const addPayment = async (req, res) => {
     });
   }
 
-  const lockKey = `payment:booking:${bookingId}`;
+  const lockKey = `payment:booking:${bookingId}:${requestedRole || "auto"}`;
   const lockToken = await acquireLock(lockKey, 20_000);
   if (!lockToken) {
     return res.status(429).json({
@@ -42,45 +67,81 @@ export const addPayment = async (req, res) => {
       return res.status(404).json({ message: "Booking not found" });
     }
 
-    const providerUserId = booking.owner || booking.operator?.user;
-
     if (String(booking.farmer) !== String(req.user._id)) {
       return res.status(403).json({
         message: "Only the farmer for this booking can submit payment proof",
       });
     }
 
-    if (booking.paymentStatus === "paid") {
-      return res.status(409).json({
-        message: "This booking is already verified as paid",
+    if (["rejected", "cancelled", "expired"].includes(booking.status)) {
+      return res.status(400).json({
+        message: "Cannot submit payment for a closed or cancelled booking",
       });
     }
 
-    if (["rejected", "cancelled"].includes(booking.status)) {
-      return res.status(400).json({
-        message: "Cannot submit payment for a rejected or cancelled booking",
-      });
+    const recipientRole =
+      requestedRole || (booking.bookingType === "operator" ? "operator" : "owner");
+
+    let payeeUserId = null;
+    let amount = 0;
+
+    if (recipientRole === "operator") {
+      payeeUserId = booking.operator?.user;
+      amount =
+        booking.priceBreakdown?.operatorPayable ??
+        (booking.bookingType === "operator" ? booking.totalPrice : 0);
+
+      if (!payeeUserId || amount <= 0) {
+        return res.status(400).json({
+          message: "No separate operator payment is due for this booking",
+        });
+      }
+      if (booking.operatorPaymentStatus === "paid") {
+        return res.status(409).json({
+          message: "Operator share is already verified as paid",
+        });
+      }
+    } else {
+      payeeUserId = booking.owner;
+      amount =
+        booking.priceBreakdown?.ownerPayable ??
+        (booking.bookingType !== "operator" ? booking.totalPrice : 0);
+
+      if (!payeeUserId || amount <= 0) {
+        return res.status(400).json({
+          message: "No machine owner payment is due for this booking",
+        });
+      }
+      if (booking.ownerPaymentStatus === "paid") {
+        return res.status(409).json({
+          message: "Machine owner share is already verified as paid",
+        });
+      }
     }
 
     const existingActive = await Payment.findOne({
       booking: booking._id,
       status: { $in: ["pending", "completed"] },
+      ...(recipientRole === "operator"
+        ? { recipientRole: "operator" }
+        : { $or: [{ recipientRole: "owner" }, { recipientRole: { $exists: false } }] }),
     }).select("status");
 
     if (existingActive) {
       return res.status(409).json({
         message:
           existingActive.status === "completed"
-            ? "Payment has already been confirmed for this booking"
-            : "A payment proof is already awaiting owner verification for this booking",
+            ? `Payment for ${recipientRole} has already been confirmed`
+            : `A payment proof is already awaiting ${recipientRole} verification`,
       });
     }
 
     const paymentCreated = await Payment.create({
       booking: booking._id,
       payer: req.user._id,
-      payee: providerUserId,
-      amount: booking.totalPrice,
+      payee: payeeUserId,
+      recipientRole,
+      amount,
       currency: "PKR",
       method,
       transactionId:
@@ -93,23 +154,26 @@ export const addPayment = async (req, res) => {
       paidAt: new Date(),
     });
 
-    booking.paymentStatus = "pending";
+    if (recipientRole === "operator") {
+      booking.operatorPaymentStatus = "pending";
+    } else {
+      booking.ownerPaymentStatus = "pending";
+    }
+    booking.paymentStatus = computeOverallBookingPaymentStatus(booking);
     await booking.save();
 
-    if (providerUserId) {
-      await createUserNotification({
-        userId: providerUserId,
-        title: "Payment Proof Submitted",
-        message: `Farmer submitted ${method.toUpperCase()} payment proof (PKR ${booking.totalPrice}, Ref: ${paymentCreated.transactionId}) for booking ${
-          booking.bookingNumber || booking._id
-        }. Please verify and confirm.`,
-        type: "payment",
-        relatedBooking: booking._id,
-      });
-    }
+    await createUserNotification({
+      userId: payeeUserId,
+      title: `Payment Proof Submitted (${recipientRole === "operator" ? "Operator Share" : "Owner Share"})`,
+      message: `Farmer submitted ${method.toUpperCase()} payment proof of PKR ${amount} (Ref: ${paymentCreated.transactionId}) for booking ${
+        booking.bookingNumber || booking._id
+      }. Please verify and confirm.`,
+      type: "payment",
+      relatedBooking: booking._id,
+    });
 
     return res.status(201).json({
-      message: "Payment proof submitted and awaiting owner verification.",
+      message: `Payment proof (PKR ${amount}) submitted to ${recipientRole === "operator" ? "Operator" : "Machine Owner"}.`,
       payment: paymentCreated,
     });
   } catch (error) {
@@ -160,13 +224,20 @@ export const verifyPayment = async (req, res) => {
       return res.status(404).json({ message: "Related booking not found" });
     }
 
-    const providerUserId = booking.owner || booking.operator?.user;
-    const isProvider =
-      Boolean(providerUserId) && String(providerUserId) === String(req.user._id);
+    const role =
+      payment.recipientRole ||
+      (booking.bookingType === "operator" ? "operator" : "owner");
+    const expectedVerifierId =
+      role === "operator" ? booking.operator?.user : booking.owner;
+
+    const isExpectedPayee =
+      Boolean(expectedVerifierId) &&
+      String(expectedVerifierId) === String(req.user._id);
     const isAdmin = req.user.role === "admin";
-    if (!isProvider && !isAdmin) {
+
+    if (!isExpectedPayee && !isAdmin) {
       return res.status(403).json({
-        message: "Only the equipment owner, booked operator, or admin can verify payments",
+        message: `Only the ${role === "operator" ? "booked operator" : "equipment owner"} or admin can verify this payment share`,
       });
     }
 
@@ -180,24 +251,35 @@ export const verifyPayment = async (req, res) => {
     payment.verifiedBy = req.user._id;
     payment.verifiedAt = new Date();
     payment.verificationNote =
-      note || (decision === "completed" ? "Payment verified by owner" : "");
+      note ||
+      (decision === "completed"
+        ? `Payment verified by ${role === "operator" ? "operator" : "owner"}`
+        : "");
     await payment.save();
 
-    booking.paymentStatus = decision === "completed" ? "paid" : "unpaid";
+    if (role === "operator") {
+      booking.operatorPaymentStatus =
+        decision === "completed" ? "paid" : "unpaid";
+    } else {
+      booking.ownerPaymentStatus =
+        decision === "completed" ? "paid" : "unpaid";
+    }
+    booking.paymentStatus = computeOverallBookingPaymentStatus(booking);
     await booking.save();
 
+    const shareLabel = role === "operator" ? "Operator Share" : "Owner Share";
     await createUserNotification({
       userId: booking.farmer,
       title:
         decision === "completed"
-          ? "Payment Confirmed"
-          : "Payment Proof Rejected",
+          ? `${shareLabel} Payment Confirmed`
+          : `${shareLabel} Payment Rejected`,
       message:
         decision === "completed"
-          ? `Your payment (Ref: ${payment.transactionId}) for booking ${
+          ? `Your ${shareLabel} payment (PKR ${payment.amount}, Ref: ${payment.transactionId}) for booking ${
               booking.bookingNumber || booking._id
             } has been confirmed.`
-          : `Your payment proof for booking ${
+          : `Your ${shareLabel} payment proof for booking ${
               booking.bookingNumber || booking._id
             } was rejected: ${note}. You can re-submit a valid receipt.`,
       type: "payment",
@@ -207,8 +289,8 @@ export const verifyPayment = async (req, res) => {
     return res.status(200).json({
       message:
         decision === "completed"
-          ? "Payment confirmed and booking marked as paid."
-          : "Payment proof rejected. Farmer can re-submit.",
+          ? `${shareLabel} payment confirmed.`
+          : `${shareLabel} proof rejected. Farmer can re-submit.`,
       payment,
     });
   } catch (error) {
@@ -224,7 +306,7 @@ export const getMyPayments = async (req, res) => {
     const payments = await Payment.find({
       $or: [{ payer: req.user._id }, { payee: req.user._id }],
     })
-      .populate("booking", "bookingNumber status totalPrice startDate endDate")
+      .populate("booking", "bookingNumber bookingType status totalPrice startDate endDate")
       .populate("payer", "name userCode")
       .populate("payee", "name userCode")
       .sort({ createdAt: -1 });

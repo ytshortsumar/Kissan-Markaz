@@ -306,6 +306,9 @@ export const addBooking = async (req, res) => {
         fuelIncluded: false,
         priceBreakdown,
         totalPrice: priceBreakdown.total,
+        ownerPaymentStatus: "not_applicable",
+        operatorPaymentStatus:
+          priceBreakdown.operatorPayable > 0 ? "unpaid" : "not_applicable",
         statusHistory: [
           {
             status: "pending",
@@ -418,6 +421,10 @@ export const addBooking = async (req, res) => {
       fuelIncluded: Boolean(equipmentDoc.fuelIncluded),
       priceBreakdown,
       totalPrice: priceBreakdown.total,
+      ownerPaymentStatus:
+        priceBreakdown.ownerPayable > 0 ? "unpaid" : "not_applicable",
+      operatorPaymentStatus:
+        priceBreakdown.operatorPayable > 0 ? "unpaid" : "not_applicable",
       statusHistory: [
         {
           status: "pending",

@@ -5,6 +5,7 @@ import Login from "./pages/login.jsx";
 import Signup from "./pages/signup.jsx";
 import ForgotPassword from "./pages/forgot_password.jsx";
 import EquipmentList from "./pages/equipment_list.jsx";
+import OperatorsList from "./pages/operators_list.jsx";
 import ProductDetails from "./pages/product_detail.jsx";
 import HowItWorks from "./pages/how_it_works.jsx";
 import Dashboard from "./pages/dashboard.jsx";
@@ -15,6 +16,7 @@ const router = createBrowserRouter([
   { path: "/signup", element: <Signup /> },
   { path: "/forgot-password", element: <ForgotPassword /> },
   { path: "/equipment", element: <EquipmentList /> },
+  { path: "/operators", element: <OperatorsList /> },
   { path: "/equipment/:id", element: <ProductDetails /> },
   { path: "/product/:id", element: <ProductDetails /> },
   { path: "/how-it-works", element: <HowItWorks /> },

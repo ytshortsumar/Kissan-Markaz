@@ -152,6 +152,19 @@ export default function BookingInvoiceModal({ booking, onClose }) {
               <td>Platform Fee (1%)</td>
               <td>{formatPKR(booking.priceBreakdown?.platformFee)}</td>
             </tr>
+            {booking.priceBreakdown?.ownerPayable > 0 &&
+              booking.priceBreakdown?.operatorPayable > 0 && (
+                <>
+                  <tr>
+                    <td>Separate Split — Payable to Machine Owner</td>
+                    <td>{formatPKR(booking.priceBreakdown.ownerPayable)}</td>
+                  </tr>
+                  <tr>
+                    <td>Separate Split — Payable to Operator</td>
+                    <td>{formatPKR(booking.priceBreakdown.operatorPayable)}</td>
+                  </tr>
+                </>
+              )}
             <tr className="km-invoice-total-row">
               <td>
                 <strong>Total Payable</strong>

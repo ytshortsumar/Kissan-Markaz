@@ -164,6 +164,11 @@ export default function Dashboard() {
             <Link to="/equipment" className="db-btn db-btn-primary db-find-btn">
               Browse Machinery
             </Link>
+            {isFarmer && (
+              <Link to="/operators" className="db-btn db-btn-secondary db-find-btn">
+                Browse Operators
+              </Link>
+            )}
           </div>
         </header>
 

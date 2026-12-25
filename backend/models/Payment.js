@@ -16,6 +16,11 @@ const paymentSchema = mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
     },
+    recipientRole: {
+      type: String,
+      enum: ["owner", "operator"],
+      default: "owner",
+    },
     amount: {
       type: Number,
       required: true,

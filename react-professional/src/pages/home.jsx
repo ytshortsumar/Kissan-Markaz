@@ -112,15 +112,14 @@ export default function Home() {
             </p>
             <div className="home-hero-actions">
               <Link className="home-primary-button" to="/equipment">
-                Browse machinery
+                Browse Machinery
               </Link>
-              {isAuthenticated ? (
+              <Link className="home-secondary-link" to="/operators">
+                Hire Operators &rarr;
+              </Link>
+              {isAuthenticated && (
                 <Link className="home-secondary-link" to="/dashboard">
-                  {user?.role === "owner" ? "Manage my equipment" : "Open my dashboard"}
-                </Link>
-              ) : (
-                <Link className="home-secondary-link" to="/signup?role=owner">
-                  List your equipment &rarr;
+                  {user?.role === "owner" ? "Manage Equipment" : "Open Dashboard"}
                 </Link>
               )}
             </div>

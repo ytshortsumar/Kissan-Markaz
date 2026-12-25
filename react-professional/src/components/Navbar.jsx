@@ -68,6 +68,7 @@ export default function Navbar() {
 
         <nav className="km-nav-links" aria-label="Main navigation">
           <NavLink to="/equipment">Browse Machinery</NavLink>
+          <NavLink to="/operators">Browse Operators</NavLink>
           <NavLink to="/how-it-works">How It Works</NavLink>
           {isAuthenticated && <NavLink to="/dashboard">Dashboard</NavLink>}
         </nav>

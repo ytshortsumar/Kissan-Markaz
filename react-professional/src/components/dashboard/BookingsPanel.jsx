@@ -57,6 +57,8 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
   const [disputeEvidence, setDisputeEvidence] = useState([]);
 
   const [paymentBookingId, setPaymentBookingId] = useState("");
+  const [paymentRecipientRole, setPaymentRecipientRole] = useState("owner");
+  const [paymentBookingAmount, setPaymentBookingAmount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState("jazzcash");
   const [paymentTid, setPaymentTid] = useState("");
   const [paymentSenderName, setPaymentSenderName] = useState("");
@@ -135,6 +137,7 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
         method: "POST",
         body: {
           booking: paymentBookingId,
+          recipientRole: paymentRecipientRole,
           method: paymentMethod,
           transactionId: paymentTid,
           senderAccountTitle: paymentSenderName,
@@ -144,6 +147,8 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
       });
       setFeedback({ type: "success", text: res.message });
       setPaymentBookingId("");
+      setPaymentRecipientRole("owner");
+      setPaymentBookingAmount(0);
       setPaymentTid("");
       setPaymentSenderName("");
       setPaymentSenderPhone("");
@@ -294,10 +299,56 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
             const isProvider = isOwner || (isOperatorOnly && isBookedOperator);
             const isFarmer = String(booking.farmer?._id) === String(user._id);
             const isExpanded = expandedId === booking._id;
+            const isClosed = ["rejected", "cancelled", "expired"].includes(booking.status);
 
             const bookingTitle =
               booking.equipment?.name ||
               `${CATEGORY_LABELS[booking.requestedMachineryType] || booking.requestedMachineryType || "Skilled"} Operator Service`;
+
+            const ownerShare =
+              booking.priceBreakdown?.ownerPayable ??
+              (isOperatorOnly ? 0 : booking.totalPrice);
+            const operatorShare =
+              booking.priceBreakdown?.operatorPayable ??
+              (isOperatorOnly ? booking.totalPrice : 0);
+
+            const ownerPayStatus =
+              booking.ownerPaymentStatus && booking.ownerPaymentStatus !== "not_applicable"
+                ? booking.ownerPaymentStatus
+                : isOperatorOnly
+                  ? "not_applicable"
+                  : booking.paymentStatus;
+
+            const operatorPayStatus =
+              booking.operatorPaymentStatus &&
+              booking.operatorPaymentStatus !== "not_applicable"
+                ? booking.operatorPaymentStatus
+                : isOperatorOnly
+                  ? booking.paymentStatus
+                  : operatorShare > 0
+                    ? "unpaid"
+                    : "not_applicable";
+
+            const ownerPayRecord =
+              booking.ownerPayment ||
+              (!isOperatorOnly && booking.latestPayment?.recipientRole !== "operator"
+                ? booking.latestPayment
+                : null);
+
+            const operatorPayRecord =
+              booking.operatorPayment ||
+              (isOperatorOnly || booking.latestPayment?.recipientRole === "operator"
+                ? booking.latestPayment
+                : null);
+
+            const visibleReceipts = [
+              ownerPayRecord && (isFarmer || isOwner)
+                ? { role: "owner", label: "Machine Owner Share", record: ownerPayRecord, canVerify: isOwner }
+                : null,
+              operatorPayRecord && (isFarmer || isBookedOperator)
+                ? { role: "operator", label: "Operator Share", record: operatorPayRecord, canVerify: isBookedOperator }
+                : null,
+            ].filter(Boolean);
 
             return (
               <article key={booking._id} className="db-card">
@@ -309,145 +360,68 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                         ? ` · ${booking.equipment.equipmentCode}`
                         : booking.requestedServiceCode
                           ? ` · ${booking.requestedServiceCode}`
-                          : booking.operator?.operatorCode
-                            ? ` · ${booking.operator.operatorCode}`
-                            : ""}
+                          : ""}
                     </span>
                     <h3>{bookingTitle}</h3>
                     <p className="db-meta">
-                      {formatDate(booking.startDate)} &rarr;{" "}
-                      {formatDate(booking.endDate)} · Work Field: {booking.fieldLocation}
-                      {booking.acres ? ` (${booking.acres} acres)` : ""}
+                      {formatDate(booking.startDate)} &rarr; {formatDate(booking.endDate)} ·{" "}
+                      {booking.fieldLocation} ·{" "}
+                      <strong>{formatPKR(booking.totalPrice)}</strong>
                     </p>
                   </div>
                   <div className="db-badges">
                     <span className={`db-status db-status-${booking.status}`}>
                       {booking.status.replace("_", " ")}
                     </span>
-                    <span className="db-pay-badge">
-                      Payment: {booking.paymentStatus}
-                    </span>
+                    {ownerShare > 0 && operatorShare > 0 ? (
+                      <>
+                        <span className="db-pay-badge">
+                          Owner: {ownerPayStatus}
+                        </span>
+                        <span className="db-pay-badge">
+                          Operator: {operatorPayStatus}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="db-pay-badge">
+                        Payment: {booking.paymentStatus}
+                      </span>
+                    )}
                   </div>
                 </div>
 
+                {/* Clean compact counterparty & split summary */}
                 <div className="db-party-grid">
-                  <div className="db-party-box">
-                    <div className="db-party-title">
-                      <strong>Customer / Farmer</strong>
-                      {booking.farmer?.userCode && (
-                        <span className="db-mono">{booking.farmer.userCode}</span>
-                      )}
-                    </div>
-                    <p>
-                      <strong>Name:</strong> {booking.farmer?.name || "—"}{" "}
-                      {booking.farmer?.kycStatus && (
-                        <span className={`db-status db-status-${booking.farmer.kycStatus}`}>
-                          KYC: {booking.farmer.kycStatus.replace("_", " ")}
-                        </span>
-                      )}
-                    </p>
-                    <p>
-                      <strong>Phone:</strong> {booking.farmer?.phone || "Not provided"}
-                      {booking.farmer?.whatsappNumber
-                        ? ` · WhatsApp: ${booking.farmer.whatsappNumber}`
-                        : ""}
-                    </p>
-                    <ContactActions
-                      phone={booking.farmer?.phone}
-                      whatsappNumber={booking.farmer?.whatsappNumber}
-                      labelName={booking.farmer?.name}
-                      bookingRef={booking.bookingNumber}
-                    />
-                    <p>
-                      <strong>Email:</strong> {booking.farmer?.email || "—"}
-                    </p>
-                    <p>
-                      <strong>Address:</strong>{" "}
-                      {[
-                        booking.farmer?.address,
-                        booking.farmer?.tehsil,
-                        booking.farmer?.district,
-                        booking.farmer?.province,
-                      ]
-                        .filter(Boolean)
-                        .join(", ") || "Not provided"}
-                    </p>
-                    {(booking.farmer?.farmDetails?.farmName ||
-                      booking.farmer?.farmDetails?.totalAcres ||
-                      booking.farmer?.farmDetails?.primaryCrops) && (
-                      <p>
-                        <strong>Farm:</strong>{" "}
-                        {[
-                          booking.farmer.farmDetails.farmName,
-                          booking.farmer.farmDetails.totalAcres
-                            ? `${booking.farmer.farmDetails.totalAcres} acres`
-                            : "",
-                          booking.farmer.farmDetails.primaryCrops,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                    )}
-                  </div>
-
-                  {isOperatorOnly ? (
+                  {!isFarmer && (
                     <div className="db-party-box">
                       <div className="db-party-title">
-                        <strong>Skilled Operator</strong>
-                        {booking.operator?.operatorCode && (
-                          <span className="db-mono">{booking.operator.operatorCode}</span>
+                        <strong>Customer / Farmer</strong>
+                        {booking.farmer?.userCode && (
+                          <span className="db-mono">{booking.farmer.userCode}</span>
                         )}
                       </div>
                       <p>
-                        <strong>Name:</strong> {booking.operator?.user?.name || "Operator"}
-                      </p>
-                      <p>
-                        <strong>Machinery Service:</strong>{" "}
-                        {CATEGORY_LABELS[booking.requestedMachineryType] ||
-                          booking.requestedMachineryType ||
-                          "General"}{" "}
-                        {booking.requestedServiceCode ? `(${booking.requestedServiceCode})` : ""}
-                      </p>
-                      <p>
-                        <strong>Phone:</strong> {booking.operator?.user?.phone || "Not provided"}
-                        {booking.operator?.user?.whatsappNumber
-                          ? ` · WhatsApp: ${booking.operator.user.whatsappNumber}`
-                          : ""}
+                        <strong>{booking.farmer?.name || "—"}</strong> ·{" "}
+                        {booking.farmer?.phone || "No phone"}
                       </p>
                       <ContactActions
-                        phone={booking.operator?.user?.phone}
-                        whatsappNumber={booking.operator?.user?.whatsappNumber}
-                        labelName={booking.operator?.user?.name}
+                        phone={booking.farmer?.phone}
+                        whatsappNumber={booking.farmer?.whatsappNumber}
+                        labelName={booking.farmer?.name}
                         bookingRef={booking.bookingNumber}
                       />
-                      <p>
-                        <strong>Service Area:</strong> {booking.operator?.serviceArea || "—"}
-                      </p>
-                      <p>
-                        <strong>Total Amount:</strong>{" "}
-                        <strong>{formatPKR(booking.totalPrice)}</strong> ({booking.quantity}{" "}
-                        {booking.rentalUnit})
-                      </p>
                     </div>
-                  ) : (
+                  )}
+
+                  {!isOwner && ownerShare > 0 && booking.owner && (
                     <div className="db-party-box">
                       <div className="db-party-title">
-                        <strong>Equipment Owner / Hub</strong>
-                        {booking.owner?.userCode && (
-                          <span className="db-mono">{booking.owner.userCode}</span>
-                        )}
+                        <strong>Machine Owner</strong>
+                        <span className="db-mono">{formatPKR(ownerShare)}</span>
                       </div>
                       <p>
-                        <strong>Name:</strong> {booking.owner?.name || "—"}
-                        {booking.owner?.ownerBusinessDetails?.businessName
-                          ? ` (${booking.owner.ownerBusinessDetails.businessName})`
-                          : ""}
-                      </p>
-                      <p>
-                        <strong>Phone:</strong> {booking.owner?.phone || "Not provided"}
-                        {booking.owner?.whatsappNumber
-                          ? ` · WhatsApp: ${booking.owner.whatsappNumber}`
-                          : ""}
+                        <strong>{booking.owner?.name || "—"}</strong> ·{" "}
+                        {booking.owner?.phone || "No phone"}
                       </p>
                       <ContactActions
                         phone={booking.owner?.phone}
@@ -455,71 +429,85 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                         labelName={booking.owner?.name}
                         bookingRef={booking.bookingNumber}
                       />
+                    </div>
+                  )}
+
+                  {!isBookedOperator && booking.operator && (
+                    <div className="db-party-box">
+                      <div className="db-party-title">
+                        <strong>
+                          {isOperatorOnly ? "Booked Operator" : "Assigned Operator"}
+                        </strong>
+                        {operatorShare > 0 && (
+                          <span className="db-mono">{formatPKR(operatorShare)}</span>
+                        )}
+                      </div>
                       <p>
-                        <strong>Address:</strong>{" "}
-                        {[
-                          booking.owner?.address,
-                          booking.owner?.tehsil,
-                          booking.owner?.district,
-                          booking.owner?.province,
-                        ]
-                          .filter(Boolean)
-                          .join(", ") || "Not provided"}
+                        <strong>{booking.operator.user?.name || "Operator"}</strong> ·{" "}
+                        {booking.operator.user?.phone || "No phone"}
                       </p>
-                      {booking.operator && (
-                        <p>
-                          <strong>Operator:</strong> {booking.operator.user?.name || "Assigned"}{" "}
-                          {booking.operator.operatorCode
-                            ? `(${booking.operator.operatorCode})`
-                            : ""}{" "}
-                          {booking.operator.user?.phone
-                            ? `· ${booking.operator.user.phone}`
-                            : ""}
-                        </p>
-                      )}
-                      <p>
-                        <strong>Total Amount:</strong>{" "}
-                        <strong>{formatPKR(booking.totalPrice)}</strong> ({booking.quantity}{" "}
-                        {booking.rentalUnit})
-                      </p>
+                      <ContactActions
+                        phone={booking.operator.user?.phone}
+                        whatsappNumber={booking.operator.user?.whatsappNumber}
+                        labelName={booking.operator.user?.name}
+                        bookingRef={booking.bookingNumber}
+                      />
+                    </div>
+                  )}
+
+                  {isOwner && ownerShare > 0 && (
+                    <div className="db-party-box">
+                      <div className="db-party-title">
+                        <strong>Your Machine Payout</strong>
+                        <span className="db-mono">{formatPKR(ownerShare)}</span>
+                      </div>
+                      <p>Status: <strong>{ownerPayStatus}</strong></p>
+                    </div>
+                  )}
+
+                  {isBookedOperator && operatorShare > 0 && (
+                    <div className="db-party-box">
+                      <div className="db-party-title">
+                        <strong>Your Operator Payout</strong>
+                        <span className="db-mono">{formatPKR(operatorShare)}</span>
+                      </div>
+                      <p>Status: <strong>{operatorPayStatus}</strong></p>
                     </div>
                   )}
                 </div>
 
-                {booking.latestPayment && (
-                  <div className="db-payment-proof-box">
+                {visibleReceipts.map(({ role, label, record, canVerify }) => (
+                  <div key={`${booking._id}-${role}`} className="db-payment-proof-box">
                     <div className="db-payment-proof-info">
                       <div>
                         <strong>
-                          Payment Proof ({String(booking.latestPayment.method || "").toUpperCase()})
+                          {label} — {formatPKR(record.amount)} (
+                          {String(record.method || "").toUpperCase()})
                         </strong>{" "}
-                        <span className={`db-status db-status-${booking.latestPayment.status}`}>
-                          {booking.latestPayment.status}
+                        <span className={`db-status db-status-${record.status}`}>
+                          {record.status}
                         </span>
                         <p className="db-meta" style={{ marginTop: "4px" }}>
-                          TID / Ref: <strong>{booking.latestPayment.transactionId || "—"}</strong>
-                          {booking.latestPayment.senderAccountTitle
-                            ? ` · Sender: ${booking.latestPayment.senderAccountTitle}`
-                            : ""}
-                          {booking.latestPayment.senderPhoneOrAccount
-                            ? ` (${booking.latestPayment.senderPhoneOrAccount})`
+                          Ref: <strong>{record.transactionId || "—"}</strong>
+                          {record.senderAccountTitle
+                            ? ` · Sender: ${record.senderAccountTitle}`
                             : ""}
                         </p>
-                        {booking.latestPayment.verificationNote && (
+                        {record.verificationNote && (
                           <p className="db-meta">
-                            <strong>Note:</strong> {booking.latestPayment.verificationNote}
+                            <strong>Note:</strong> {record.verificationNote}
                           </p>
                         )}
                       </div>
-                      {booking.latestPayment.proofImage && (
+                      {record.proofImage && (
                         <a
-                          href={booking.latestPayment.proofImage}
+                          href={record.proofImage}
                           target="_blank"
                           rel="noreferrer"
                           className="db-proof-link"
                         >
                           <img
-                            src={booking.latestPayment.proofImage}
+                            src={record.proofImage}
                             alt="Payment receipt"
                             className="db-proof-thumb"
                           />
@@ -527,43 +515,39 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                       )}
                     </div>
 
-                    {isProvider && booking.latestPayment.status === "pending" && (
+                    {canVerify && record.status === "pending" && (
                       <div className="db-inline-form" style={{ marginTop: "10px" }}>
                         <input
                           type="text"
                           placeholder="Verification note or rejection reason..."
-                          value={verifyNotes[booking.latestPayment._id] || ""}
+                          value={verifyNotes[record._id] || ""}
                           onChange={(e) =>
                             setVerifyNotes((prev) => ({
                               ...prev,
-                              [booking.latestPayment._id]: e.target.value,
+                              [record._id]: e.target.value,
                             }))
                           }
                         />
                         <button
                           type="button"
                           className="db-btn db-btn-primary"
-                          disabled={busyId === booking.latestPayment._id}
-                          onClick={() =>
-                            handleVerifyPayment(booking.latestPayment._id, "completed")
-                          }
+                          disabled={busyId === record._id}
+                          onClick={() => handleVerifyPayment(record._id, "completed")}
                         >
                           Confirm Payment Received
                         </button>
                         <button
                           type="button"
                           className="db-btn db-btn-danger"
-                          disabled={busyId === booking.latestPayment._id}
-                          onClick={() =>
-                            handleVerifyPayment(booking.latestPayment._id, "failed")
-                          }
+                          disabled={busyId === record._id}
+                          onClick={() => handleVerifyPayment(record._id, "failed")}
                         >
                           Reject Proof
                         </button>
                       </div>
                     )}
                   </div>
-                )}
+                ))}
 
                 {isOwner &&
                   ["pending", "accepted"].includes(booking.status) &&
@@ -717,17 +701,44 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                     )}
 
                   {isFarmer &&
-                    booking.paymentStatus !== "paid" &&
-                    booking.latestPayment?.status !== "pending" &&
-                    !["rejected", "cancelled"].includes(booking.status) && (
+                    !isClosed &&
+                    ownerShare > 0 &&
+                    ownerPayStatus !== "paid" &&
+                    ownerPayRecord?.status !== "pending" && (
+                      <button
+                        type="button"
+                        className="db-btn db-btn-primary"
+                        onClick={() => {
+                          setPaymentBookingId(booking._id);
+                          setPaymentRecipientRole("owner");
+                          setPaymentBookingAmount(ownerShare);
+                        }}
+                      >
+                        {ownerPayRecord?.status === "failed"
+                          ? `Re-pay Owner (${formatPKR(ownerShare)})`
+                          : operatorShare > 0
+                            ? `Pay Machine Owner (${formatPKR(ownerShare)})`
+                            : `Submit Payment (${formatPKR(ownerShare)})`}
+                      </button>
+                    )}
+
+                  {isFarmer &&
+                    !isClosed &&
+                    operatorShare > 0 &&
+                    operatorPayStatus !== "paid" &&
+                    operatorPayRecord?.status !== "pending" && (
                       <button
                         type="button"
                         className="db-btn db-btn-secondary"
-                        onClick={() => setPaymentBookingId(booking._id)}
+                        onClick={() => {
+                          setPaymentBookingId(booking._id);
+                          setPaymentRecipientRole("operator");
+                          setPaymentBookingAmount(operatorShare);
+                        }}
                       >
-                        {booking.latestPayment?.status === "failed"
-                          ? "Re-upload Payment Proof"
-                          : "Submit Payment Proof"}
+                        {operatorPayRecord?.status === "failed"
+                          ? `Re-pay Operator (${formatPKR(operatorShare)})`
+                          : `Pay Operator (${formatPKR(operatorShare)})`}
                       </button>
                     )}
 
@@ -778,6 +789,16 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                         Platform Fee (1%):{" "}
                         {formatPKR(booking.priceBreakdown?.platformFee)}
                       </span>
+                      {ownerShare > 0 && operatorShare > 0 && (
+                        <>
+                          <span>
+                            Owner Share ({ownerPayStatus}): {formatPKR(ownerShare)}
+                          </span>
+                          <span>
+                            Operator Share ({operatorPayStatus}): {formatPKR(operatorShare)}
+                          </span>
+                        </>
+                      )}
                       <span>
                         <strong>
                           Total: {formatPKR(booking.totalPrice)}
@@ -856,6 +877,13 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
 
                 {paymentBookingId === booking._id && (
                   <form className="db-inline-stack" onSubmit={handlePaymentSubmit}>
+                    <div className="db-meta" style={{ fontWeight: 700, color: "#163624" }}>
+                      Paying{" "}
+                      {paymentRecipientRole === "operator"
+                        ? "Operator Share"
+                        : "Machine Owner Share"}
+                      : {formatPKR(paymentBookingAmount || booking.totalPrice)}
+                    </div>
                     <div className="db-inline-form" style={{ marginTop: 0, border: 0, padding: 0 }}>
                       <label>
                         Method:
@@ -907,7 +935,8 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                         className="db-btn db-btn-primary"
                         disabled={busyId === booking._id}
                       >
-                        Submit Payment ({formatPKR(booking.totalPrice)})
+                        Submit {paymentRecipientRole === "operator" ? "Operator" : "Owner"} Payment (
+                        {formatPKR(paymentBookingAmount || booking.totalPrice)})
                       </button>
                       <button
                         type="button"
