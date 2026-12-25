@@ -1,7 +1,10 @@
 import Booking from "../../models/Booking.js";
 import Equipment from "../../models/Equipment.js";
 import Operator from "../../models/Operator.js";
-import { createUserNotification } from "../../utils/notifyHelper.js";
+import {
+  createUserNotification,
+  notifyAllAdmins,
+} from "../../utils/notifyHelper.js";
 import { acquireLock, releaseLock } from "../../utils/lockHelper.js";
 import { validateDgKhanDivision } from "../../utils/regionHelper.js";
 import {
@@ -318,13 +321,28 @@ export const addBooking = async (req, res) => {
         ],
       });
 
-      await createUserNotification({
-        userId: operatorDoc.user._id,
-        title: "New Operator Booking Request",
-        message: `Booking ${bookingNumber} requested for ${effectiveType} operator service at ${fieldLocation}.`,
-        type: "booking",
-        relatedBooking: bookingCreated._id,
-      });
+      await Promise.all([
+        createUserNotification({
+          userId: operatorDoc.user._id,
+          title: "New Operator Booking Request",
+          message: `Booking ${bookingNumber} requested for ${effectiveType} operator service at ${fieldLocation}.`,
+          type: "booking",
+          relatedBooking: bookingCreated._id,
+        }),
+        createUserNotification({
+          userId: farmer,
+          title: "Operator Booking Submitted",
+          message: `Your booking ${bookingNumber} for ${operatorDoc.user?.name || "Operator"} (${effectiveType}, PKR ${priceBreakdown.total}) was sent and awaits operator confirmation.`,
+          type: "booking",
+          relatedBooking: bookingCreated._id,
+        }),
+        notifyAllAdmins({
+          title: "New Operator Booking",
+          message: `Booking ${bookingNumber} requested by ${req.user.name} for operator ${operatorDoc.user?.name || operatorDoc.operatorCode} (${effectiveType}, PKR ${priceBreakdown.total}) at ${fieldLocation}.`,
+          type: "booking",
+          relatedBooking: bookingCreated._id,
+        }),
+      ]);
 
       return res.status(201).json({
         message: "Operator Booking Request Sent Successfully",
@@ -434,13 +452,28 @@ export const addBooking = async (req, res) => {
       ],
     });
 
-    await createUserNotification({
-      userId: equipmentDoc.owner,
-      title: "New Booking Request",
-      message: `Booking ${bookingNumber} requested for ${equipmentDoc.name} at ${fieldLocation}.`,
-      type: "booking",
-      relatedBooking: bookingCreated._id,
-    });
+    await Promise.all([
+      createUserNotification({
+        userId: equipmentDoc.owner,
+        title: "New Booking Request",
+        message: `Booking ${bookingNumber} requested for ${equipmentDoc.name} at ${fieldLocation}.`,
+        type: "booking",
+        relatedBooking: bookingCreated._id,
+      }),
+      createUserNotification({
+        userId: farmer,
+        title: "Booking Request Submitted",
+        message: `Your booking ${bookingNumber} for ${equipmentDoc.name} (PKR ${priceBreakdown.total}) was sent to the owner and awaits response.`,
+        type: "booking",
+        relatedBooking: bookingCreated._id,
+      }),
+      notifyAllAdmins({
+        title: "New Platform Booking",
+        message: `Booking ${bookingNumber} requested by ${req.user.name} for ${equipmentDoc.name} (PKR ${priceBreakdown.total}) at ${fieldLocation}.`,
+        type: "booking",
+        relatedBooking: bookingCreated._id,
+      }),
+    ]);
 
     return res.status(201).json({
       message: "Booking Created Successfully",

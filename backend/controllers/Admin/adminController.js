@@ -1010,7 +1010,18 @@ export const getAdminAuditLogs = async (req, res) => {
 };
 
 export const getAdminEmailStatus = async (_req, res) => {
-  return res.status(200).json(getEmailStatus());
+  const recentLogs = await Notification.find({
+    recipientEmail: { $exists: true, $ne: "" },
+  })
+    .select("title recipientEmail emailStatus emailProvider emailError createdAt")
+    .sort({ createdAt: -1 })
+    .limit(10)
+    .lean();
+
+  return res.status(200).json({
+    ...getEmailStatus(),
+    recentLogs,
+  });
 };
 
 export const sendAdminTestEmail = async (req, res) => {

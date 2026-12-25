@@ -600,6 +600,7 @@ export default function AdminPanel() {
   const [disputes, setDisputes] = useState([]);
   const [logs, setLogs] = useState([]);
   const [emailStatus, setEmailStatus] = useState(null);
+  const [testEmailTo, setTestEmailTo] = useState("");
 
   const [userSearch, setUserSearch] = useState("");
   const [kycFilter, setKycFilter] = useState("all");
@@ -1168,22 +1169,71 @@ export default function AdminPanel() {
                   {emailStatus?.from || "—"}
                 </p>
               </div>
-              <button
-                type="button"
-                className="db-btn db-btn-secondary"
-                onClick={() =>
-                  runAction(() =>
-                    apiRequest("/api/admin/email-test", { method: "POST" }),
-                  )
-                }
-              >
-                Send Test Email to Admin
-              </button>
+              <div className="adm-filters">
+                <input
+                  type="email"
+                  className="db-select"
+                  placeholder="Recipient email (default: Admin)"
+                  value={testEmailTo}
+                  onChange={(e) => setTestEmailTo(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="db-btn db-btn-secondary"
+                  onClick={() =>
+                    runAction(() =>
+                      apiRequest("/api/admin/email-test", {
+                        method: "POST",
+                        body: testEmailTo.trim()
+                          ? { to: testEmailTo.trim() }
+                          : {},
+                      }),
+                    )
+                  }
+                >
+                  Send Test Email
+                </button>
+              </div>
             </div>
             {emailStatus?.renderSmtpWarning && (
               <p className="db-feedback db-feedback-error" style={{ marginTop: "8px" }}>
                 {emailStatus.renderSmtpWarning}
               </p>
+            )}
+            {(emailStatus?.recentLogs || []).length > 0 && (
+              <div className="adm-table-wrap" style={{ marginTop: "12px" }}>
+                <table className="adm-commission-table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Recipient</th>
+                      <th>Alert</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {emailStatus.recentLogs.map((row) => (
+                      <tr key={row._id}>
+                        <td>{formatDate(row.createdAt)}</td>
+                        <td>{row.recipientEmail}</td>
+                        <td>{row.title}</td>
+                        <td>
+                          <span
+                            className={`db-status ${
+                              row.emailStatus === "sent"
+                                ? "db-status-approved"
+                                : "db-status-rejected"
+                            }`}
+                          >
+                            {row.emailStatus}
+                          </span>
+                          {row.emailError ? ` (${row.emailError})` : ""}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
 

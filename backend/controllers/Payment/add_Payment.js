@@ -162,15 +162,26 @@ export const addPayment = async (req, res) => {
     booking.paymentStatus = computeOverallBookingPaymentStatus(booking);
     await booking.save();
 
-    await createUserNotification({
-      userId: payeeUserId,
-      title: `Payment Proof Submitted (${recipientRole === "operator" ? "Operator Share" : "Owner Share"})`,
-      message: `Farmer submitted ${method.toUpperCase()} payment proof of PKR ${amount} (Ref: ${paymentCreated.transactionId}) for booking ${
-        booking.bookingNumber || booking._id
-      }. Please verify and confirm.`,
-      type: "payment",
-      relatedBooking: booking._id,
-    });
+    await Promise.all([
+      createUserNotification({
+        userId: payeeUserId,
+        title: `Payment Proof Submitted (${recipientRole === "operator" ? "Operator Share" : "Owner Share"})`,
+        message: `Farmer submitted ${method.toUpperCase()} payment proof of PKR ${amount} (Ref: ${paymentCreated.transactionId}) for booking ${
+          booking.bookingNumber || booking._id
+        }. Please verify and confirm.`,
+        type: "payment",
+        relatedBooking: booking._id,
+      }),
+      createUserNotification({
+        userId: req.user._id,
+        title: "Payment Proof Received",
+        message: `Your ${method.toUpperCase()} payment proof of PKR ${amount} (Ref: ${paymentCreated.transactionId}) for booking ${
+          booking.bookingNumber || booking._id
+        } has been submitted for confirmation.`,
+        type: "payment",
+        relatedBooking: booking._id,
+      }),
+    ]);
 
     return res.status(201).json({
       message: `Payment proof (PKR ${amount}) submitted to ${recipientRole === "operator" ? "Operator" : "Machine Owner"}.`,

@@ -28,6 +28,23 @@ const notificationSchema = mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    recipientEmail: {
+      type: String,
+      trim: true,
+    },
+    emailStatus: {
+      type: String,
+      enum: ["sent", "failed", "skipped"],
+      default: "skipped",
+    },
+    emailProvider: {
+      type: String,
+      trim: true,
+    },
+    emailError: {
+      type: String,
+      trim: true,
+    },
   },
   {
     timestamps: true,
