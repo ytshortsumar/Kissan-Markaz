@@ -15,32 +15,59 @@ import HowItWorks from "./pages/how_it_works.jsx";
 import AboutSupport from "./pages/about_support.jsx";
 import Dashboard from "./pages/dashboard.jsx";
 
+const DEFAULT_MAINT_TITLE = "Kissan Markaz is Under Scheduled Maintenance";
+const DEFAULT_MAINT_MESSAGE =
+  "We are upgrading our machinery and operator services for Dera Ghazi Khan Division. We will be back shortly — thank you for your patience.";
+const MAINT_CACHE_KEY = "km_maint_cache";
+
+function readCachedMaint(envMaintenance) {
+  try {
+    const raw = sessionStorage.getItem(MAINT_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        maintenanceMode: envMaintenance || Boolean(parsed.maintenanceMode),
+        maintenanceTitle: parsed.maintenanceTitle || DEFAULT_MAINT_TITLE,
+        maintenanceMessage: parsed.maintenanceMessage || DEFAULT_MAINT_MESSAGE,
+        estimatedResumeAt: parsed.estimatedResumeAt || "",
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return {
+    maintenanceMode: envMaintenance,
+    maintenanceTitle: DEFAULT_MAINT_TITLE,
+    maintenanceMessage: DEFAULT_MAINT_MESSAGE,
+    estimatedResumeAt: "",
+  };
+}
+
 function MaintenanceLayout() {
   const { user } = useAuth();
   const location = useLocation();
   const envMaintenance = import.meta.env.VITE_MAINTENANCE_MODE === "true";
 
-  const [maintState, setMaintState] = useState({
-    maintenanceMode: envMaintenance,
-    maintenanceTitle: "Kissan Markaz is Under Scheduled Maintenance",
-    maintenanceMessage:
-      "We are upgrading our machinery and operator services for Dera Ghazi Khan Division. We will be back shortly — thank you for your patience.",
-    estimatedResumeAt: "",
-  });
+  const [maintState, setMaintState] = useState(() =>
+    readCachedMaint(envMaintenance),
+  );
+  const [initialChecked, setInitialChecked] = useState(envMaintenance);
   const [checking, setChecking] = useState(false);
 
   const applyHealthResponse = useCallback(
     (health) => {
-      setMaintState({
+      const next = {
         maintenanceMode: envMaintenance || Boolean(health.maintenanceMode),
-        maintenanceTitle:
-          health.maintenanceTitle ||
-          "Kissan Markaz is Under Scheduled Maintenance",
-        maintenanceMessage:
-          health.maintenanceMessage ||
-          "We are upgrading our machinery and operator services for Dera Ghazi Khan Division. We will be back shortly — thank you for your patience.",
+        maintenanceTitle: health.maintenanceTitle || DEFAULT_MAINT_TITLE,
+        maintenanceMessage: health.maintenanceMessage || DEFAULT_MAINT_MESSAGE,
         estimatedResumeAt: health.estimatedResumeAt || "",
-      });
+      };
+      setMaintState(next);
+      try {
+        sessionStorage.setItem(MAINT_CACHE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
     },
     [envMaintenance],
   );
@@ -64,7 +91,10 @@ function MaintenanceLayout() {
         .then((health) => {
           if (active) applyHealthResponse(health);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (active) setInitialChecked(true);
+        });
     };
 
     poll();
@@ -79,6 +109,17 @@ function MaintenanceLayout() {
 
   const isAdmin = user?.role === "admin";
   const isAuthScreen = ["/login", "/forgot-password"].includes(location.pathname);
+
+  if (!isAdmin && !isAuthScreen && !initialChecked && !maintState.maintenanceMode) {
+    return (
+      <main className="km-maint-boot" aria-busy="true">
+        <div className="km-maint-boot-inner">
+          <span className="km-maint-boot-dot" />
+          <span>Loading Kissan Markaz...</span>
+        </div>
+      </main>
+    );
+  }
 
   if (maintState.maintenanceMode) {
     if (isAdmin) {
