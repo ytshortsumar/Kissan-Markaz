@@ -1,5 +1,41 @@
 import { useEffect, useState } from "react";
-import { apiRequest, CATEGORY_LABELS, formatDate, formatPKR } from "../../utils/api.js";
+import BookingInvoiceModal from "./BookingInvoiceModal.jsx";
+import {
+  apiRequest,
+  CATEGORY_LABELS,
+  formatDate,
+  formatPKR,
+  formatTelUrl,
+  formatWhatsAppUrl,
+} from "../../utils/api.js";
+
+function AdminContactLinks({ phone, whatsappNumber, labelName, refCode }) {
+  const callHref = formatTelUrl(phone || whatsappNumber);
+  const waHref = formatWhatsAppUrl(
+    whatsappNumber || phone,
+    `Assalam-o-Alaikum ${labelName || ""}, regarding Kissan Markaz ${refCode || ""}.`,
+  );
+  if (!callHref && !waHref) return null;
+  return (
+    <div className="db-contact-links" style={{ marginTop: "6px" }}>
+      {callHref && (
+        <a href={callHref} className="db-btn-contact db-btn-call">
+          Call
+        </a>
+      )}
+      {waHref && (
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noreferrer"
+          className="db-btn-contact db-btn-wa"
+        >
+          WhatsApp
+        </a>
+      )}
+    </div>
+  );
+}
 
 function DocPreview({ label, url }) {
   if (!url) {
@@ -569,6 +605,10 @@ export default function AdminPanel() {
   const [eqFilter, setEqFilter] = useState("all");
   const [eqSearch, setEqSearch] = useState("");
   const [opFilter, setOpFilter] = useState("all");
+  const [bkSearch, setBkSearch] = useState("");
+  const [bkFilter, setBkFilter] = useState("all");
+  const [bkPayFilter, setBkPayFilter] = useState("all");
+  const [invoiceBooking, setInvoiceBooking] = useState(null);
 
   const [inspectId, setInspectId] = useState("");
   const [reasons, setReasons] = useState({});
@@ -773,6 +813,28 @@ export default function AdminPanel() {
       ? operators
       : operators.filter((o) => o.verificationStatus === opFilter);
 
+  const filteredBookings = bookings.filter((b) => {
+    if (bkFilter !== "all" && b.status !== bkFilter) return false;
+    if (bkPayFilter !== "all" && b.paymentStatus !== bkPayFilter) return false;
+    if (bkSearch.trim()) {
+      const q = bkSearch.trim().toLowerCase();
+      return (
+        b.bookingNumber?.toLowerCase().includes(q) ||
+        b.equipment?.equipmentCode?.toLowerCase().includes(q) ||
+        b.equipment?.name?.toLowerCase().includes(q) ||
+        b.farmer?.userCode?.toLowerCase().includes(q) ||
+        b.farmer?.name?.toLowerCase().includes(q) ||
+        b.farmer?.phone?.toLowerCase().includes(q) ||
+        b.farmer?.cnicNumber?.toLowerCase().includes(q) ||
+        b.owner?.userCode?.toLowerCase().includes(q) ||
+        b.owner?.name?.toLowerCase().includes(q) ||
+        b.owner?.phone?.toLowerCase().includes(q) ||
+        b.fieldLocation?.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
   const ownerStats = counts?.owners || {
     total: users.filter((u) => u.role === "owner").length,
     approved: users.filter((u) => u.role === "owner" && u.kycStatus === "approved").length,
@@ -853,35 +915,42 @@ export default function AdminPanel() {
           className={adminTab === "owners" ? "is-active" : ""}
           onClick={() => setAdminTab("owners")}
         >
-          Equipment Owners KYC ({ownersList.length})
+          Equipment Owners ({ownerStats.total})
         </button>
         <button
           type="button"
           className={adminTab === "farmers" ? "is-active" : ""}
           onClick={() => setAdminTab("farmers")}
         >
-          Farmers KYC ({farmersList.length})
+          Farmers ({farmerStats.total})
         </button>
         <button
           type="button"
           className={adminTab === "operators" ? "is-active" : ""}
           onClick={() => setAdminTab("operators")}
         >
-          Operators License &amp; KYC ({operators.length})
+          Operators ({opStats.total})
         </button>
         <button
           type="button"
           className={adminTab === "equipment" ? "is-active" : ""}
           onClick={() => setAdminTab("equipment")}
         >
-          Equipment Listings ({equipment.length})
+          Equipment ({eqStats.total})
+        </button>
+        <button
+          type="button"
+          className={adminTab === "bookings" ? "is-active" : ""}
+          onClick={() => setAdminTab("bookings")}
+        >
+          Bookings ({bkStats.total})
         </button>
         <button
           type="button"
           className={adminTab === "disputes" ? "is-active" : ""}
           onClick={() => setAdminTab("disputes")}
         >
-          Bookings &amp; Disputes ({disputes.length})
+          Disputes ({dispStats.total})
         </button>
         <button
           type="button"
@@ -1733,101 +1802,43 @@ export default function AdminPanel() {
         </section>
       )}
 
-      {adminTab === "disputes" && (
-        <div className="db-stack">
-          <section className="db-section">
-            <h2>Disputes ({disputes.length})</h2>
-            {disputes.length === 0 ? (
-              <p className="db-empty">No disputes reported.</p>
-            ) : (
-              <div className="db-cards-list">
-                {disputes.map((d) => {
-                  const reasonVal = reasons[d._id] || "";
-                  return (
-                    <article key={d._id} className="db-card">
-                      <div className="db-card-top">
-                        <div>
-                          <h3>
-                            {d.reason} — Booking {d.booking?.bookingNumber}
-                          </h3>
-                          <p className="db-meta">
-                            Raised by: {d.raisedBy?.name} ({d.raisedBy?.phone}) ·{" "}
-                            {d.description}
-                          </p>
-                        </div>
-                        <span className={`db-status db-status-${d.status}`}>
-                          {d.status}
-                        </span>
-                      </div>
-
-                      {d.evidenceImages?.length > 0 && (
-                        <div className="adm-docs-grid" style={{ marginTop: "10px" }}>
-                          {d.evidenceImages.map((url, idx) => (
-                            <DocPreview
-                              key={idx}
-                              label={`Evidence #${idx + 1}`}
-                              url={url}
-                            />
-                          ))}
-                        </div>
-                      )}
-
-                      {d.resolution && (
-                        <p className="db-meta" style={{ marginTop: "8px" }}>
-                          <strong>Resolution:</strong> {d.resolution}
-                        </p>
-                      )}
-
-                      {["open", "under_review"].includes(d.status) && (
-                        <div className="adm-decision-bar" style={{ marginTop: "12px" }}>
-                          <input
-                            type="text"
-                            placeholder="Write dispute resolution reason / decision..."
-                            value={reasonVal}
-                            onChange={(e) => setReasonFor(d._id, e.target.value)}
-                          />
-                          <div className="db-card-actions">
-                            <button
-                              type="button"
-                              className="db-btn db-btn-primary"
-                              onClick={() =>
-                                runAction(() =>
-                                  apiRequest(`/api/admin/disputes/${d._id}/resolve`, {
-                                    method: "PATCH",
-                                    body: { status: "resolved", resolution: reasonVal },
-                                  }),
-                                )
-                              }
-                            >
-                              Mark Resolved
-                            </button>
-                            <button
-                              type="button"
-                              className="db-btn db-btn-danger"
-                              onClick={() =>
-                                runAction(() =>
-                                  apiRequest(`/api/admin/disputes/${d._id}/resolve`, {
-                                    method: "PATCH",
-                                    body: { status: "rejected", resolution: reasonVal },
-                                  }),
-                                )
-                              }
-                            >
-                              Dismiss Dispute
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          <section className="db-section">
-            <div className="db-section-head">
-              <h2>All Platform Bookings ({bookings.length})</h2>
+      {adminTab === "bookings" && (
+        <section className="db-section">
+          <div className="db-section-head">
+            <h2>All Platform Bookings — Full Customer, Owner &amp; Payment Details</h2>
+            <div className="adm-filters">
+              <input
+                type="text"
+                className="db-select"
+                placeholder="Search KM / EQP / FRM / OWN ID, name, phone..."
+                value={bkSearch}
+                onChange={(e) => setBkSearch(e.target.value)}
+              />
+              <select
+                className="db-select"
+                value={bkFilter}
+                onChange={(e) => setBkFilter(e.target.value)}
+              >
+                <option value="all">All Statuses ({bkStats.total})</option>
+                <option value="pending">Pending ({bkStats.pending})</option>
+                <option value="accepted">Accepted ({bkStats.accepted})</option>
+                <option value="in_progress">In Progress ({bkStats.in_progress})</option>
+                <option value="completed">Completed ({bkStats.completed})</option>
+                <option value="expired">Expired ({bkStats.expired || 0})</option>
+                <option value="cancelled">Cancelled ({bkStats.cancelled})</option>
+                <option value="rejected">Rejected ({bkStats.rejected})</option>
+                <option value="disputed">Disputed ({bkStats.disputed})</option>
+              </select>
+              <select
+                className="db-select"
+                value={bkPayFilter}
+                onChange={(e) => setBkPayFilter(e.target.value)}
+              >
+                <option value="all">All Payments</option>
+                <option value="unpaid">Unpaid</option>
+                <option value="pending">Proof Pending</option>
+                <option value="paid">Paid &amp; Verified</option>
+              </select>
               <button
                 type="button"
                 className="db-btn db-btn-primary"
@@ -1836,31 +1847,485 @@ export default function AdminPanel() {
                 Export CSV (1% Commission)
               </button>
             </div>
+          </div>
+
+          <div className="adm-summary-pills" style={{ marginBottom: "16px" }}>
+            <span className="adm-pill">Total: {bkStats.total}</span>
+            <span className="adm-pill adm-pill-warn">Pending: {bkStats.pending}</span>
+            <span className="adm-pill">Accepted: {bkStats.accepted}</span>
+            <span className="adm-pill">Active: {bkStats.in_progress}</span>
+            <span className="adm-pill adm-pill-ok">Completed: {bkStats.completed}</span>
+            <span className="adm-pill">Expired: {bkStats.expired || 0}</span>
+            <span className="adm-pill adm-pill-bad">
+              Cancelled/Disputed: {bkStats.cancelled + bkStats.rejected + bkStats.disputed}
+            </span>
+          </div>
+
+          {filteredBookings.length === 0 ? (
+            <p className="db-empty">No bookings match this filter.</p>
+          ) : (
             <div className="db-cards-list">
-              {bookings.map((b) => (
-                <article key={b._id} className="db-card">
-                  <div className="db-card-top">
-                    <div>
-                      <span className="db-mono">{b.bookingNumber}</span>
-                      <h3>{b.equipment?.name || "Equipment"}</h3>
-                      <p className="db-meta">
-                        Farmer: {b.farmer?.name} · Owner: {b.owner?.name} ·{" "}
-                        {formatDate(b.startDate)} &rarr; {formatDate(b.endDate)} ·{" "}
-                        {formatPKR(b.totalPrice)}
-                      </p>
+              {filteredBookings.map((b) => {
+                const isOpen = inspectId === b._id;
+                const reasonVal = reasons[b._id] || "";
+                const farmerArea = [
+                  b.farmer?.address,
+                  b.farmer?.tehsil,
+                  b.farmer?.district,
+                  b.farmer?.province,
+                ]
+                  .filter(Boolean)
+                  .join(", ");
+                const ownerArea = [
+                  b.owner?.address,
+                  b.owner?.tehsil,
+                  b.owner?.district,
+                  b.owner?.province,
+                ]
+                  .filter(Boolean)
+                  .join(", ");
+
+                return (
+                  <article key={b._id} className="db-card">
+                    <div className="db-card-top">
+                      <div className="db-fleet-title">
+                        {b.equipment?.images?.[0] && (
+                          <img
+                            src={b.equipment.images[0]}
+                            alt={b.equipment?.name || "Equipment"}
+                            className="eq-fleet-thumb"
+                          />
+                        )}
+                        <div>
+                          <span className="db-mono">
+                            {b.bookingNumber || b._id.slice(-6)}
+                            {b.equipment?.equipmentCode
+                              ? ` · ${b.equipment.equipmentCode}`
+                              : ""}
+                            {b.createdAt ? ` · Booked ${formatDate(b.createdAt)}` : ""}
+                          </span>
+                          <h3>{b.equipment?.name || "Equipment"}</h3>
+                          <p className="db-meta">
+                            {formatDate(b.startDate)} &rarr; {formatDate(b.endDate)} (
+                            {b.quantity} {b.rentalUnit}) · Work Field:{" "}
+                            <strong>{b.fieldLocation}</strong>
+                            {b.acres ? ` (${b.acres} acres)` : ""}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="db-badges">
+                        <span className={`db-status db-status-${b.status}`}>
+                          {b.status.replace("_", " ")}
+                        </span>
+                        <span className="db-pay-badge">
+                          Payment: {b.paymentStatus}
+                        </span>
+                        {b.myReview && (
+                          <span className="db-status db-status-approved">
+                            ★ {b.myReview.rating}/5
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="db-badges">
-                      <span className={`db-status db-status-${b.status}`}>
-                        {b.status.replace("_", " ")}
-                      </span>
-                      <span className="db-pay-badge">{b.paymentStatus}</span>
+
+                    <div className="db-party-grid">
+                      <div className="db-party-box">
+                        <div className="db-party-title">
+                          <strong>Customer / Farmer</strong>
+                          <span className="db-mono">
+                            {b.farmer?.userCode || "No ID"}
+                          </span>
+                        </div>
+                        <p>
+                          <strong>Name:</strong> {b.farmer?.name || "—"}{" "}
+                          {b.farmer?.kycStatus && (
+                            <span className={`db-status db-status-${b.farmer.kycStatus}`}>
+                              KYC: {b.farmer.kycStatus.replace("_", " ")}
+                            </span>
+                          )}
+                        </p>
+                        <p>
+                          <strong>Phone:</strong> {b.farmer?.phone || "Not provided"}
+                          {b.farmer?.whatsappNumber
+                            ? ` · WhatsApp: ${b.farmer.whatsappNumber}`
+                            : ""}
+                        </p>
+                        <p>
+                          <strong>Email:</strong> {b.farmer?.email || "—"}
+                        </p>
+                        <p>
+                          <strong>CNIC:</strong> {b.farmer?.cnicNumber || "Not provided"}
+                        </p>
+                        <p>
+                          <strong>Address:</strong> {farmerArea || "Not provided"}
+                        </p>
+                        <AdminContactLinks
+                          phone={b.farmer?.phone}
+                          whatsappNumber={b.farmer?.whatsappNumber}
+                          labelName={b.farmer?.name}
+                          refCode={b.bookingNumber}
+                        />
+                      </div>
+
+                      <div className="db-party-box">
+                        <div className="db-party-title">
+                          <strong>Equipment Owner / Hub</strong>
+                          <span className="db-mono">
+                            {b.owner?.userCode || "No ID"}
+                          </span>
+                        </div>
+                        <p>
+                          <strong>Name:</strong> {b.owner?.name || "—"}
+                          {b.owner?.ownerBusinessDetails?.businessName
+                            ? ` (${b.owner.ownerBusinessDetails.businessName})`
+                            : ""}
+                          {b.owner?.kycStatus && (
+                            <>
+                              {" "}
+                              <span className={`db-status db-status-${b.owner.kycStatus}`}>
+                                KYC: {b.owner.kycStatus.replace("_", " ")}
+                              </span>
+                            </>
+                          )}
+                        </p>
+                        <p>
+                          <strong>Phone:</strong> {b.owner?.phone || "Not provided"}
+                          {b.owner?.whatsappNumber
+                            ? ` · WhatsApp: ${b.owner.whatsappNumber}`
+                            : ""}
+                        </p>
+                        <p>
+                          <strong>Email:</strong> {b.owner?.email || "—"}
+                        </p>
+                        <p>
+                          <strong>Address:</strong> {ownerArea || "Not provided"}
+                        </p>
+                        <p>
+                          <strong>Total Payable:</strong>{" "}
+                          <strong>{formatPKR(b.totalPrice)}</strong> (1% Fee:{" "}
+                          {formatPKR(
+                            b.priceBreakdown?.platformFee ??
+                              Math.round((b.totalPrice || 0) * 0.01),
+                          )}
+                          )
+                        </p>
+                        <AdminContactLinks
+                          phone={b.owner?.phone}
+                          whatsappNumber={b.owner?.whatsappNumber}
+                          labelName={b.owner?.name}
+                          refCode={b.bookingNumber}
+                        />
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
+
+                    <div className="db-card-actions">
+                      <button
+                        type="button"
+                        className="db-btn db-btn-secondary"
+                        onClick={() => setInspectId(isOpen ? "" : b._id)}
+                      >
+                        {isOpen
+                          ? "Hide Full Dossier"
+                          : "Inspect Payment Proof, Timeline & Actions"}
+                      </button>
+                      <button
+                        type="button"
+                        className="db-btn db-btn-secondary"
+                        onClick={() => setInvoiceBooking(b)}
+                      >
+                        Booking Slip / Invoice
+                      </button>
+                    </div>
+
+                    {isOpen && (
+                      <div className="adm-inspect-box">
+                        <div className="adm-section-label">
+                          Price Breakdown &amp; Assignment Details
+                        </div>
+                        <div className="adm-detail-grid">
+                          <span>
+                            <strong>Booking / Equipment ID:</strong>{" "}
+                            {b.bookingNumber || b._id} / {b.equipment?.equipmentCode || "—"}
+                          </span>
+                          <span>
+                            <strong>Machine Reg/Serial:</strong>{" "}
+                            {b.equipment?.registrationOrSerialNumber || "—"}
+                          </span>
+                          <span>
+                            <strong>Rental Amount:</strong>{" "}
+                            {formatPKR(b.priceBreakdown?.rental)}
+                          </span>
+                          <span>
+                            <strong>Operator Fee:</strong>{" "}
+                            {formatPKR(b.priceBreakdown?.operator || 0)}
+                          </span>
+                          <span>
+                            <strong>1% Platform Commission:</strong>{" "}
+                            {formatPKR(b.priceBreakdown?.platformFee)}
+                          </span>
+                          <span>
+                            <strong>Total Booking Price:</strong>{" "}
+                            <strong>{formatPKR(b.totalPrice)}</strong>
+                          </span>
+                          <span>
+                            <strong>Assigned Operator:</strong>{" "}
+                            {b.operator
+                              ? `${b.operator.user?.name || "Operator"} (${b.operator.operatorCode || "—"}) · ${b.operator.user?.phone || "No phone"}`
+                              : b.operatorIncluded
+                                ? "Included with Machine Owner"
+                                : "None assigned"}
+                          </span>
+                          <span>
+                            <strong>Farmer Review:</strong>{" "}
+                            {b.myReview
+                              ? `★ ${b.myReview.rating}/5 — "${b.myReview.comment || "No comment"}"`
+                              : "Not submitted yet"}
+                          </span>
+                        </div>
+
+                        {b.latestPayment && (
+                          <>
+                            <div className="adm-section-label">
+                              Submitted Payment Proof
+                            </div>
+                            <div className="adm-detail-grid">
+                              <span>
+                                <strong>Method:</strong>{" "}
+                                {String(b.latestPayment.method || "").toUpperCase()}
+                              </span>
+                              <span>
+                                <strong>Transaction ID (TID):</strong>{" "}
+                                {b.latestPayment.transactionId || "—"}
+                              </span>
+                              <span>
+                                <strong>Sender Account / Phone:</strong>{" "}
+                                {[
+                                  b.latestPayment.senderAccountTitle,
+                                  b.latestPayment.senderPhoneOrAccount,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ") || "—"}
+                              </span>
+                              <span>
+                                <strong>Verification Status:</strong>{" "}
+                                {b.latestPayment.status} (
+                                {b.latestPayment.verificationNote || "—"})
+                              </span>
+                            </div>
+                            {b.latestPayment.proofImage && (
+                              <div className="adm-docs-grid">
+                                <DocPreview
+                                  label="Payment Receipt"
+                                  url={b.latestPayment.proofImage}
+                                />
+                              </div>
+                            )}
+                          </>
+                        )}
+
+                        <div className="adm-section-label">
+                          Booking Status Timeline
+                        </div>
+                        <ul className="db-log-list">
+                          {(b.statusHistory || []).map((entry, idx) => (
+                            <li key={idx}>
+                              <strong>{String(entry.status || "").replace("_", " ")}</strong> —{" "}
+                              {entry.reason || "Updated"} ({formatDate(entry.changedAt)})
+                            </li>
+                          ))}
+                        </ul>
+
+                        {(b.beforePhotos?.length > 0 || b.afterPhotos?.length > 0) && (
+                          <>
+                            <div className="adm-section-label">
+                              Condition Evidence Photos
+                            </div>
+                            <div className="adm-docs-grid">
+                              {(b.beforePhotos || []).map((url, idx) => (
+                                <DocPreview key={`b-${idx}`} label={`Before #${idx + 1}`} url={url} />
+                              ))}
+                              {(b.afterPhotos || []).map((url, idx) => (
+                                <DocPreview key={`a-${idx}`} label={`After #${idx + 1}`} url={url} />
+                              ))}
+                            </div>
+                          </>
+                        )}
+
+                        {["pending", "accepted", "in_progress"].includes(b.status) && (
+                          <div className="adm-decision-bar">
+                            <input
+                              type="text"
+                              placeholder="Write admin note / reason for booking override..."
+                              value={reasonVal}
+                              onChange={(e) => setReasonFor(b._id, e.target.value)}
+                            />
+                            <div className="db-card-actions">
+                              {b.status === "pending" && (
+                                <button
+                                  type="button"
+                                  className="db-btn db-btn-primary"
+                                  onClick={() =>
+                                    runAction(() =>
+                                      apiRequest(`/api/booking/${b._id}/status`, {
+                                        method: "PATCH",
+                                        body: {
+                                          status: "accepted",
+                                          reason: reasonVal || "Approved by Admin",
+                                        },
+                                      }),
+                                    )
+                                  }
+                                >
+                                  Admin Accept
+                                </button>
+                              )}
+                              {b.status === "in_progress" && (
+                                <button
+                                  type="button"
+                                  className="db-btn db-btn-primary"
+                                  onClick={() =>
+                                    runAction(() =>
+                                      apiRequest(`/api/booking/${b._id}/status`, {
+                                        method: "PATCH",
+                                        body: {
+                                          status: "completed",
+                                          reason: reasonVal || "Marked completed by Admin",
+                                        },
+                                      }),
+                                    )
+                                  }
+                                >
+                                  Mark Completed
+                                </button>
+                              )}
+                              {["pending", "accepted"].includes(b.status) && (
+                                <button
+                                  type="button"
+                                  className="db-btn db-btn-danger"
+                                  onClick={() =>
+                                    runAction(() =>
+                                      apiRequest(`/api/booking/${b._id}/status`, {
+                                        method: "PATCH",
+                                        body: {
+                                          status: "cancelled",
+                                          reason: reasonVal || "Cancelled by Admin",
+                                        },
+                                      }),
+                                    )
+                                  }
+                                >
+                                  Cancel Booking
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </div>
-          </section>
-        </div>
+          )}
+        </section>
+      )}
+
+      {adminTab === "disputes" && (
+        <section className="db-section">
+          <h2>Disputes ({disputes.length})</h2>
+          {disputes.length === 0 ? (
+            <p className="db-empty">No disputes reported.</p>
+          ) : (
+            <div className="db-cards-list">
+              {disputes.map((d) => {
+                const reasonVal = reasons[d._id] || "";
+                return (
+                  <article key={d._id} className="db-card">
+                    <div className="db-card-top">
+                      <div>
+                        <span className="db-mono">
+                          Booking: {d.booking?.bookingNumber || "—"}
+                        </span>
+                        <h3>{d.reason}</h3>
+                        <p className="db-meta">
+                          Raised by: {d.raisedBy?.name} ({d.raisedBy?.userCode || d.raisedBy?.role} ·{" "}
+                          {d.raisedBy?.phone || d.raisedBy?.email}) ·{" "}
+                          {d.booking?.fieldLocation || ""}
+                        </p>
+                        <p className="db-meta" style={{ marginTop: "4px" }}>
+                          {d.description}
+                        </p>
+                      </div>
+                      <span className={`db-status db-status-${d.status}`}>
+                        {d.status}
+                      </span>
+                    </div>
+
+                    {d.evidenceImages?.length > 0 && (
+                      <div className="adm-docs-grid" style={{ marginTop: "10px" }}>
+                        {d.evidenceImages.map((url, idx) => (
+                          <DocPreview
+                            key={idx}
+                            label={`Evidence #${idx + 1}`}
+                            url={url}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {d.resolution && (
+                      <p className="db-meta" style={{ marginTop: "8px" }}>
+                        <strong>Resolution:</strong> {d.resolution}
+                      </p>
+                    )}
+
+                    {["open", "under_review"].includes(d.status) && (
+                      <div className="adm-decision-bar" style={{ marginTop: "12px" }}>
+                        <input
+                          type="text"
+                          placeholder="Write dispute resolution reason / decision..."
+                          value={reasonVal}
+                          onChange={(e) => setReasonFor(d._id, e.target.value)}
+                        />
+                        <div className="db-card-actions">
+                          <button
+                            type="button"
+                            className="db-btn db-btn-primary"
+                            onClick={() =>
+                              runAction(() =>
+                                apiRequest(`/api/admin/disputes/${d._id}/resolve`, {
+                                  method: "PATCH",
+                                  body: { status: "resolved", resolution: reasonVal },
+                                }),
+                              )
+                            }
+                          >
+                            Mark Resolved
+                          </button>
+                          <button
+                            type="button"
+                            className="db-btn db-btn-danger"
+                            onClick={() =>
+                              runAction(() =>
+                                apiRequest(`/api/admin/disputes/${d._id}/resolve`, {
+                                  method: "PATCH",
+                                  body: { status: "rejected", resolution: reasonVal },
+                                }),
+                              )
+                            }
+                          >
+                            Dismiss Dispute
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
       )}
 
       {adminTab === "logs" && (
@@ -1882,6 +2347,12 @@ export default function AdminPanel() {
             </ul>
           )}
         </section>
+      )}
+      {invoiceBooking && (
+        <BookingInvoiceModal
+          booking={invoiceBooking}
+          onClose={() => setInvoiceBooking(null)}
+        />
       )}
     </div>
   );

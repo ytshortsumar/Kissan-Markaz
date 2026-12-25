@@ -6,6 +6,7 @@ import Availability from "../../models/Availability.js";
 import MaintenanceRecord from "../../models/MaintenanceRecord.js";
 import Dispute from "../../models/Dispute.js";
 import Payment from "../../models/Payment.js";
+import Review from "../../models/Review.js";
 import AuditLog from "../../models/AuditLog.js";
 import Notification from "../../models/Notification.js";
 import { escapeRegex } from "../../utils/regexHelper.js";
@@ -771,12 +772,56 @@ export const getAdminBookings = async (req, res) => {
   try {
     await expireStalePendingBookings().catch(() => {});
 
-    const bookings = await Booking.find()
-      .populate("equipment", "equipmentCode name category location")
-      .populate("farmer", "userCode name email phone")
-      .populate("owner", "userCode name email phone")
+    const rawBookings = await Booking.find()
+      .populate(
+        "equipment",
+        "equipmentCode name category location district tehsil province images registrationOrSerialNumber pricePerDay pricePerHour pricePerAcre",
+      )
+      .populate(
+        "farmer",
+        "userCode name email phone whatsappNumber cnicNumber address tehsil district province farmDetails kycStatus",
+      )
+      .populate(
+        "owner",
+        "userCode name email phone whatsappNumber cnicNumber address tehsil district province ownerBusinessDetails kycStatus",
+      )
+      .populate({
+        path: "operator",
+        select: "operatorCode serviceArea experienceYears",
+        populate: { path: "user", select: "userCode name phone whatsappNumber" },
+      })
+      .populate("statusHistory.changedBy", "name role")
       .sort({ createdAt: -1 })
       .limit(200);
+
+    const bookingIds = rawBookings.map((b) => b._id);
+    const [payments, reviews] =
+      bookingIds.length > 0
+        ? await Promise.all([
+            Payment.find({ booking: { $in: bookingIds } })
+              .sort({ createdAt: -1 })
+              .lean(),
+            Review.find({ booking: { $in: bookingIds } })
+              .select("booking rating comment createdAt")
+              .lean(),
+          ])
+        : [[], []];
+
+    const latestPaymentByBooking = new Map();
+    for (const p of payments) {
+      const k = String(p.booking);
+      if (!latestPaymentByBooking.has(k)) latestPaymentByBooking.set(k, p);
+    }
+    const reviewByBooking = new Map(reviews.map((r) => [String(r.booking), r]));
+
+    const bookings = rawBookings.map((b) => {
+      const plain = typeof b.toObject === "function" ? b.toObject() : { ...b };
+      return {
+        ...plain,
+        latestPayment: latestPaymentByBooking.get(String(plain._id)) || null,
+        myReview: reviewByBooking.get(String(plain._id)) || null,
+      };
+    });
 
     return res.status(200).json({ bookings });
   } catch (error) {

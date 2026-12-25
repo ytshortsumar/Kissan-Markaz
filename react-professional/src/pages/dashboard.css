@@ -5,8 +5,8 @@
 
 .db-page {
   min-height: 100vh;
-  background: var(--km-bg, #f7f8f5);
-  color: var(--km-ink, #1b241e);
+  background: var(--km-bg, #faf8f3);
+  color: var(--km-ink, #19221c);
 }
 
 .db-container {
@@ -34,8 +34,9 @@
 
 .db-header h1 {
   margin: 0;
-  color: #183c28;
-  font-size: clamp(26px, 3.5vw, 36px);
+  color: var(--km-forest, #132a1d);
+  font-family: var(--km-font-display, Georgia, serif);
+  font-size: clamp(28px, 3.5vw, 38px);
 }
 
 .db-subtitle {
@@ -53,9 +54,10 @@
 .db-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: 8px 18px;
   margin-bottom: 24px;
-  border-bottom: 1px solid var(--km-border, #e1e6e0);
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--km-border-strong, #cfc8b8);
 }
 
 .db-tabs button {
@@ -85,9 +87,9 @@
 }
 
 .db-section {
-  padding: 24px;
-  border: 1px solid var(--km-border, #e1e6e0);
-  border-radius: 12px;
+  padding: 22px 24px;
+  border: 1px solid var(--km-border, #e6e1d6);
+  border-radius: 8px;
   background: #ffffff;
 }
 
@@ -127,8 +129,8 @@
 
 .db-card {
   padding: 18px;
-  border: 1px solid var(--km-border, #e1e6e0);
-  border-radius: 10px;
+  border: 1px solid var(--km-border, #e6e1d6);
+  border-radius: 8px;
   background: #ffffff;
 }
 
