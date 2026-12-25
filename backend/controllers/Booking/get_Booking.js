@@ -2,13 +2,19 @@ import mongoose from "mongoose";
 import Booking from "../../models/Booking.js";
 import Operator from "../../models/Operator.js";
 import Payment from "../../models/Payment.js";
+import Review from "../../models/Review.js";
+import { expireStalePendingBookings } from "../../utils/bookingExpiryHelper.js";
 
-async function attachLatestPayments(bookings) {
+async function attachBookingMeta(bookings) {
   if (!bookings || bookings.length === 0) return [];
   const bookingIds = bookings.map((b) => b._id);
-  const payments = await Payment.find({ booking: { $in: bookingIds } })
-    .sort({ createdAt: -1 })
-    .lean();
+
+  const [payments, reviews] = await Promise.all([
+    Payment.find({ booking: { $in: bookingIds } }).sort({ createdAt: -1 }).lean(),
+    Review.find({ booking: { $in: bookingIds } })
+      .select("booking rating comment createdAt")
+      .lean(),
+  ]);
 
   const latestByBooking = new Map();
   for (const p of payments) {
@@ -18,17 +24,22 @@ async function attachLatestPayments(bookings) {
     }
   }
 
+  const reviewByBooking = new Map(reviews.map((r) => [String(r.booking), r]));
+
   return bookings.map((b) => {
     const plain = typeof b.toObject === "function" ? b.toObject() : { ...b };
     return {
       ...plain,
       latestPayment: latestByBooking.get(String(plain._id)) || null,
+      myReview: reviewByBooking.get(String(plain._id)) || null,
     };
   });
 }
 
 export const getMyBookings = async (req, res) => {
   try {
+    await expireStalePendingBookings().catch(() => {});
+
     const userId = req.user._id;
     const operatorProfile = await Operator.findOne({ user: userId }).select("_id");
 
@@ -55,7 +66,7 @@ export const getMyBookings = async (req, res) => {
       })
       .sort({ createdAt: -1 });
 
-    const bookings = await attachLatestPayments(rawBookings);
+    const bookings = await attachBookingMeta(rawBookings);
 
     return res.status(200).json({ bookings });
   } catch (error) {
@@ -72,6 +83,8 @@ export const getBookingById = async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(404).json({ message: "Booking not found" });
     }
+
+    await expireStalePendingBookings().catch(() => {});
 
     const bookingDoc = await Booking.findById(req.params.id)
       .populate("equipment")
@@ -101,7 +114,7 @@ export const getBookingById = async (req, res) => {
       });
     }
 
-    const [booking] = await attachLatestPayments([bookingDoc]);
+    const [booking] = await attachBookingMeta([bookingDoc]);
 
     return res.status(200).json({ booking });
   } catch (error) {

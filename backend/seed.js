@@ -7,18 +7,21 @@ import connectDB from "./config/db.js";
 import User from "./models/User.js";
 
 /**
- * Clean admin bootstrap check (no demo/fake users or listings are seeded).
- * Ensure your admin email exists in Firebase Authentication first.
+ * Clean admin bootstrap check (no personal emails or demo listings stored in code).
+ * Requires ADMIN_EMAIL in backend/.env before running.
  */
 const ensureAdminOnly = async () => {
-  await connectDB();
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  if (!adminEmail) {
+    console.error("Set ADMIN_EMAIL in backend/.env before running seed.js");
+    process.exit(1);
+  }
 
-  const adminEmail =
-    process.env.ADMIN_EMAIL?.trim().toLowerCase() || "ytshortsumar@gmail.com";
+  await connectDB();
 
   const existing = await User.findOne({ role: "admin" });
   if (existing) {
-    console.log(`Admin already active: ${existing.email} (${existing.userCode})`);
+    console.log(`Admin already active: ${existing.userCode || existing._id}`);
   } else {
     const admin = await User.create({
       userCode: "ADM-100001",
@@ -34,7 +37,7 @@ const ensureAdminOnly = async () => {
       isVerified: true,
       accountStatus: "active",
     });
-    console.log(`Clean admin created: ${admin.email} (${admin.userCode})`);
+    console.log(`Clean admin created: ${admin.userCode}`);
   }
 
   process.exit(0);

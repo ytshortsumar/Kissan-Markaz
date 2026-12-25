@@ -262,6 +262,7 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
           <option value="completed">Completed</option>
           <option value="cancelled">Cancelled</option>
           <option value="rejected">Rejected</option>
+          <option value="expired">Expired</option>
           <option value="disputed">Disputed</option>
         </select>
       </div>
@@ -653,7 +654,7 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                       </button>
                     )}
 
-                  {isFarmer && booking.status === "completed" && (
+                  {isFarmer && booking.status === "completed" && !booking.myReview && (
                     <button
                       type="button"
                       className="db-btn db-btn-secondary"
@@ -661,6 +662,12 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                     >
                       Leave Review
                     </button>
+                  )}
+
+                  {booking.myReview && (
+                    <span className="db-status db-status-approved">
+                      Reviewed: ★ {booking.myReview.rating}/5
+                    </span>
                   )}
 
                   {(isFarmer || isOwner) &&

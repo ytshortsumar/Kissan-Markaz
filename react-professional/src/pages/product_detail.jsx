@@ -10,8 +10,6 @@ import {
   CATEGORY_LABELS,
   formatDate,
   formatPKR,
-  formatTelUrl,
-  formatWhatsAppUrl,
 } from "../utils/api.js";
 import "./product_detail.css";
 
@@ -324,41 +322,9 @@ export default function ProductDetails() {
                     </p>
                   )}
 
-                  {(equipment.owner?.phone || equipment.owner?.whatsappNumber) && (
-                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", margin: "8px 0 12px" }}>
-                      {formatTelUrl(equipment.owner.phone || equipment.owner.whatsappNumber) && (
-                        <a
-                          href={formatTelUrl(equipment.owner.phone || equipment.owner.whatsappNumber)}
-                          className="pd-save-btn"
-                          style={{ textDecoration: "none" }}
-                        >
-                          Call Owner ({equipment.owner.phone || equipment.owner.whatsappNumber})
-                        </a>
-                      )}
-                      {formatWhatsAppUrl(
-                        equipment.owner.whatsappNumber || equipment.owner.phone,
-                        `Assalam-o-Alaikum, I am interested in booking ${equipment.name} (${equipment.equipmentCode || ""}) on Kissan Markaz.`,
-                      ) && (
-                        <a
-                          href={formatWhatsAppUrl(
-                            equipment.owner.whatsappNumber || equipment.owner.phone,
-                            `Assalam-o-Alaikum, I am interested in booking ${equipment.name} (${equipment.equipmentCode || ""}) on Kissan Markaz.`,
-                          )}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="pd-save-btn"
-                          style={{
-                            textDecoration: "none",
-                            background: "#1f8a4c",
-                            borderColor: "#1f8a4c",
-                            color: "#fff",
-                          }}
-                        >
-                          WhatsApp Owner
-                        </a>
-                      )}
-                    </div>
-                  )}
+                  <p className="pd-muted" style={{ fontSize: "0.86rem", margin: "6px 0 12px" }}>
+                    Owner phone, WhatsApp &amp; hub pickup address unlock in your Dashboard immediately after sending a booking request.
+                  </p>
 
                   {equipment.description && (
                     <p className="pd-description">{equipment.description}</p>

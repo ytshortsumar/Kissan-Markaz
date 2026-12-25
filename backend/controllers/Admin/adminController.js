@@ -16,6 +16,8 @@ import {
   deleteEquipmentCascade,
   deleteOperatorCascade,
 } from "../../utils/cascadeDeleteHelper.js";
+import { expireStalePendingBookings } from "../../utils/bookingExpiryHelper.js";
+import { deleteFirebaseAuthUser } from "../../config/firebaseAdmin.js";
 
 function summarizeByField(items, field, values) {
   const summary = { total: items.length };
@@ -27,6 +29,8 @@ function summarizeByField(items, field, values) {
 
 export const getAdminDashboard = async (req, res) => {
   try {
+    await expireStalePendingBookings().catch(() => {});
+
     const [
       allUsers,
       allEquipment,
@@ -38,7 +42,7 @@ export const getAdminDashboard = async (req, res) => {
       User.find().select("role kycStatus accountStatus").lean(),
       Equipment.find().select("verificationStatus status").lean(),
       Operator.find().select("verificationStatus").lean(),
-      Booking.find().select("status").lean(),
+      Booking.find().select("status paymentStatus totalPrice priceBreakdown createdAt").lean(),
       Dispute.find().select("status").lean(),
       Payment.find({ status: "completed" }).select("amount").lean(),
     ]);
@@ -69,6 +73,7 @@ export const getAdminDashboard = async (req, res) => {
         "completed",
         "cancelled",
         "rejected",
+        "expired",
         "disputed",
       ]),
       disputes: summarizeByField(allDisputes, "status", [
@@ -81,8 +86,63 @@ export const getAdminDashboard = async (req, res) => {
 
     const totalRevenue = paidPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
 
+    const activeBookings = allBookings.filter(
+      (b) => !["cancelled", "rejected", "expired"].includes(b.status),
+    );
+    const paidBookings = allBookings.filter((b) => b.paymentStatus === "paid");
+    const unpaidActiveBookings = activeBookings.filter(
+      (b) => b.paymentStatus !== "paid",
+    );
+
+    const earnedCommission1Percent = paidBookings.reduce(
+      (sum, b) =>
+        sum + (b.priceBreakdown?.platformFee ?? Math.round((b.totalPrice || 0) * 0.01)),
+      0,
+    );
+    const pendingCommission1Percent = unpaidActiveBookings.reduce(
+      (sum, b) =>
+        sum + (b.priceBreakdown?.platformFee ?? Math.round((b.totalPrice || 0) * 0.01)),
+      0,
+    );
+    const paidGrossVolume = paidBookings.reduce(
+      (sum, b) => sum + (b.totalPrice || 0),
+      0,
+    );
+
+    const monthlyMap = new Map();
+    for (const b of activeBookings) {
+      const dt = b.createdAt ? new Date(b.createdAt) : new Date();
+      const monthKey = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
+      const row = monthlyMap.get(monthKey) || {
+        month: monthKey,
+        bookingsCount: 0,
+        paidCount: 0,
+        grossVolume: 0,
+        commission1Percent: 0,
+      };
+      row.bookingsCount += 1;
+      if (b.paymentStatus === "paid") {
+        row.paidCount += 1;
+        row.grossVolume += b.totalPrice || 0;
+        row.commission1Percent +=
+          b.priceBreakdown?.platformFee ?? Math.round((b.totalPrice || 0) * 0.01);
+      }
+      monthlyMap.set(monthKey, row);
+    }
+
+    const monthlyBreakdown = Array.from(monthlyMap.values())
+      .sort((a, b) => b.month.localeCompare(a.month))
+      .slice(0, 6);
+
     return res.status(200).json({
       counts,
+      commissionReport: {
+        paidGrossVolume,
+        earnedCommission1Percent,
+        pendingCommission1Percent,
+        paidBookingsCount: paidBookings.length,
+        monthlyBreakdown,
+      },
       metrics: {
         totalUsers: allUsers.length,
         pendingKyc: counts.owners.pending + counts.farmers.pending,
@@ -324,8 +384,16 @@ export const deleteAdminUser = async (req, res) => {
       return deletedStats;
     });
 
+    const fbSync = await deleteFirebaseAuthUser({
+      uid: user.firebaseUid,
+      email: user.email,
+    });
+
     return res.status(200).json({
-      message: `User ${user.name}, ${stats.deletedEquipmentCount} machinery listing(s), and ${stats.deletedBookingsCount} booking(s) deleted consistently`,
+      message: `User ${user.name}, ${stats.deletedEquipmentCount} machinery listing(s), and ${stats.deletedBookingsCount} booking(s) deleted consistently${
+        fbSync.deleted ? " (also removed from Firebase Auth)" : ""
+      }`,
+      firebaseAuthDeleted: fbSync.deleted,
     });
   } catch (error) {
     console.error("Admin delete user error:", error);
@@ -701,12 +769,14 @@ export const deleteAdminOperator = async (req, res) => {
 
 export const getAdminBookings = async (req, res) => {
   try {
+    await expireStalePendingBookings().catch(() => {});
+
     const bookings = await Booking.find()
       .populate("equipment", "equipmentCode name category location")
       .populate("farmer", "userCode name email phone")
       .populate("owner", "userCode name email phone")
       .sort({ createdAt: -1 })
-      .limit(100);
+      .limit(200);
 
     return res.status(200).json({ bookings });
   } catch (error) {

@@ -547,9 +547,15 @@ function UserKycDossier({
   );
 }
 
+function escapeCsvCell(val) {
+  const s = String(val ?? "");
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
 export default function AdminPanel() {
   const [adminTab, setAdminTab] = useState("overview");
   const [counts, setCounts] = useState(null);
+  const [commissionReport, setCommissionReport] = useState(null);
   const [metrics, setMetrics] = useState(null);
   const [users, setUsers] = useState([]);
   const [equipment, setEquipment] = useState([]);
@@ -602,6 +608,7 @@ export default function AdminPanel() {
         logsRes,
       } = await fetchAdminPayload();
       setCounts(dashRes.counts || null);
+      setCommissionReport(dashRes.commissionReport || null);
       setMetrics(dashRes.metrics);
       setUsers(usersRes.users || []);
       setEquipment(eqRes.equipment || []);
@@ -631,6 +638,7 @@ export default function AdminPanel() {
         }) => {
           if (!active) return;
           setCounts(dashRes.counts || null);
+          setCommissionReport(dashRes.commissionReport || null);
           setMetrics(dashRes.metrics);
           setUsers(usersRes.users || []);
           setEquipment(eqRes.equipment || []);
@@ -652,6 +660,55 @@ export default function AdminPanel() {
       active = false;
     };
   }, []);
+
+  function handleDownloadCommissionCsv() {
+    const headers = [
+      "Booking Number",
+      "Created At",
+      "Start Date",
+      "End Date",
+      "Equipment ID",
+      "Equipment Name",
+      "Farmer ID",
+      "Farmer Name",
+      "Owner ID",
+      "Owner Name",
+      "Booking Status",
+      "Payment Status",
+      "Rental PKR",
+      "Operator PKR",
+      "1% Commission PKR",
+      "Total PKR",
+    ];
+    const rows = bookings.map((b) => [
+      b.bookingNumber || b._id,
+      b.createdAt ? new Date(b.createdAt).toISOString().slice(0, 10) : "",
+      b.startDate ? new Date(b.startDate).toISOString().slice(0, 10) : "",
+      b.endDate ? new Date(b.endDate).toISOString().slice(0, 10) : "",
+      b.equipment?.equipmentCode || "",
+      b.equipment?.name || "",
+      b.farmer?.userCode || "",
+      b.farmer?.name || "",
+      b.owner?.userCode || "",
+      b.owner?.name || "",
+      b.status || "",
+      b.paymentStatus || "",
+      b.priceBreakdown?.rental ?? 0,
+      b.priceBreakdown?.operator ?? 0,
+      b.priceBreakdown?.platformFee ?? Math.round((b.totalPrice || 0) * 0.01),
+      b.totalPrice ?? 0,
+    ]);
+    const csv = [headers, ...rows]
+      .map((row) => row.map(escapeCsvCell).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kissan-markaz-1pct-commission-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   function setReasonFor(id, val) {
     setReasons((prev) => ({ ...prev, [id]: val }));
@@ -940,6 +997,7 @@ export default function AdminPanel() {
                   <span className="adm-pill">Accepted: {bkStats.accepted}</span>
                   <span className="adm-pill">Active: {bkStats.in_progress}</span>
                   <span className="adm-pill adm-pill-ok">Done: {bkStats.completed}</span>
+                  <span className="adm-pill">Expired: {bkStats.expired || 0}</span>
                   <span className="adm-pill adm-pill-bad">
                     Cancelled/Disp: {bkStats.cancelled + bkStats.rejected + bkStats.disputed}
                   </span>
@@ -959,6 +1017,66 @@ export default function AdminPanel() {
                 </div>
               </div>
             </div>
+          </section>
+
+          <section className="db-section">
+            <div className="db-section-head">
+              <h2>1% Commission &amp; Earnings Report</h2>
+              <button
+                type="button"
+                className="db-btn db-btn-primary"
+                onClick={handleDownloadCommissionCsv}
+              >
+                Export Bookings &amp; 1% Commission CSV
+              </button>
+            </div>
+            <div className="db-metrics-grid">
+              <div className="db-metric">
+                <span>Paid Gross Volume</span>
+                <strong>{formatPKR(commissionReport?.paidGrossVolume || 0)}</strong>
+              </div>
+              <div className="db-metric">
+                <span>Earned 1% Commission</span>
+                <strong>{formatPKR(commissionReport?.earnedCommission1Percent || 0)}</strong>
+              </div>
+              <div className="db-metric">
+                <span>Pending 1% Commission</span>
+                <strong>{formatPKR(commissionReport?.pendingCommission1Percent || 0)}</strong>
+              </div>
+              <div className="db-metric">
+                <span>Paid Bookings</span>
+                <strong>{commissionReport?.paidBookingsCount || 0}</strong>
+              </div>
+            </div>
+
+            {(commissionReport?.monthlyBreakdown || []).length > 0 && (
+              <div className="adm-table-wrap">
+                <table className="adm-commission-table">
+                  <thead>
+                    <tr>
+                      <th>Month</th>
+                      <th>Active Bookings</th>
+                      <th>Paid Bookings</th>
+                      <th>Paid Gross Volume</th>
+                      <th>1% Commission Earned</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {commissionReport.monthlyBreakdown.map((m) => (
+                      <tr key={m.month}>
+                        <td>{m.month}</td>
+                        <td>{m.bookingsCount}</td>
+                        <td>{m.paidCount}</td>
+                        <td>{formatPKR(m.grossVolume)}</td>
+                        <td>
+                          <strong>{formatPKR(m.commission1Percent)}</strong>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
 
           <section className="db-section">
@@ -1708,7 +1826,16 @@ export default function AdminPanel() {
           </section>
 
           <section className="db-section">
-            <h2>All Platform Bookings ({bookings.length})</h2>
+            <div className="db-section-head">
+              <h2>All Platform Bookings ({bookings.length})</h2>
+              <button
+                type="button"
+                className="db-btn db-btn-primary"
+                onClick={handleDownloadCommissionCsv}
+              >
+                Export CSV (1% Commission)
+              </button>
+            </div>
             <div className="db-cards-list">
               {bookings.map((b) => (
                 <article key={b._id} className="db-card">

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 dotenv.config({ path: fileURLToPath(new URL("./.env", import.meta.url)) });
 
 import connectdb from "./config/db.js";
+import { expireStalePendingBookings } from "./utils/bookingExpiryHelper.js";
 import { UPLOADS_DIR } from "./controllers/Upload/uploadController.js";
 import authRoute from "./routes/Auth/authRoutes.js";
 import userRoute from "./routes/Auth/userRoutes.js";
@@ -92,7 +93,16 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-connectdb();
+connectdb().then(() => {
+  expireStalePendingBookings().catch((err) =>
+    console.error("Initial booking expiry check error:", err.message),
+  );
+  setInterval(() => {
+    expireStalePendingBookings().catch((err) =>
+      console.error("Scheduled booking expiry error:", err.message),
+    );
+  }, 5 * 60 * 1000);
+});
 
 const PORT = process.env.PORT || 5001;
 app.listen(PORT, () => {

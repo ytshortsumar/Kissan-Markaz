@@ -239,7 +239,7 @@ export const getEquipmentById = async (req, res) => {
 
     const equipment = await Equipment.findById(req.params.id).populate(
       "owner",
-      "userCode name phone whatsappNumber address tehsil province district isVerified ownerBusinessDetails",
+      "userCode name province district tehsil isVerified ownerBusinessDetails.businessName",
     );
 
     if (!equipment) {

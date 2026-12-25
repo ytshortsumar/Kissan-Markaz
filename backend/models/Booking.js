@@ -80,6 +80,7 @@ const bookingSchema = mongoose.Schema(
         "in_progress",
         "completed",
         "cancelled",
+        "expired",
         "disputed",
       ],
       default: "pending",
