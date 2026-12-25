@@ -10,9 +10,17 @@ import NotificationsPanel from "../components/dashboard/NotificationsPanel.jsx";
 import KycProfilePanel from "../components/dashboard/KycProfilePanel.jsx";
 import { useAuth } from "../context/useAuth.js";
 import { apiRequest, formatPKR } from "../utils/api.js";
+import { usePageSeo } from "../utils/useSeo.js";
 import "./dashboard.css";
 
 export default function Dashboard() {
+  usePageSeo({
+    title: "Dashboard | Kissan Markaz",
+    description: "Manage your bookings, equipment fleet, and verifications on Kissan Markaz.",
+    canonicalPath: "/dashboard",
+    noIndex: true,
+  });
+
   const { user, isAuthenticated, updateStoredUser } = useAuth();
   const [activeTab, setActiveTab] = useState("bookings");
   const [bookings, setBookings] = useState([]);

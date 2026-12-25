@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import Navbar from "../components/Navbar.jsx";
 import Footer from "../components/Footer.jsx";
+import { usePageSeo } from "../utils/useSeo.js";
 import "./info_pages.css";
 
 const steps = [
@@ -38,6 +39,22 @@ const faqs = [
 ];
 
 export default function HowItWorks() {
+  usePageSeo({
+    title: "How Kissan Markaz Works — 1% Fee & Verified Machinery Rentals",
+    description:
+      "Learn how farmers book verified tractors and harvesters in Dera Ghazi Khan Division with transparent pricing, 1% fee, and digital or cash verification.",
+    canonicalPath: "/how-it-works",
+    structuredData: {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faqs.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: f.a },
+      })),
+    },
+  });
+
   return (
     <main className="info-page">
       <Navbar />

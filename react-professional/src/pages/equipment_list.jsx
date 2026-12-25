@@ -11,6 +11,7 @@ import {
   findDistrictCoords,
 } from "../data/pakistanLocations.js";
 import { apiRequest, CATEGORY_LABELS, formatPKR } from "../utils/api.js";
+import { usePageSeo } from "../utils/useSeo.js";
 import "./equipment_list.css";
 
 export default function EquipmentList() {
@@ -41,6 +42,13 @@ export default function EquipmentList() {
   const favoriteIds = new Set(
     (user?.favorites || []).map((fav) => (typeof fav === "string" ? fav : fav._id)),
   );
+
+  usePageSeo({
+    title: "Browse Farm Machinery in Dera Ghazi Khan Division | Kissan Markaz",
+    description:
+      "Search verified tractors, harvesters, seed drills, sprayers, and water pumps across Dera Ghazi Khan, Taunsa, Muzaffargarh, Kot Addu, Layyah, and Rajanpur.",
+    canonicalPath: "/equipment",
+  });
 
   useEffect(() => {
     let active = true;

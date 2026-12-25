@@ -34,9 +34,10 @@
 
 .eq-header h1 {
   margin: 0;
-  color: #183c28;
-  font-size: clamp(28px, 4vw, 40px);
-  letter-spacing: -0.03em;
+  color: var(--km-forest, #132a1d);
+  font-family: var(--km-font-display, Georgia, serif);
+  font-size: clamp(28px, 4vw, 42px);
+  letter-spacing: -0.02em;
 }
 
 .eq-subtitle {
@@ -90,11 +91,11 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
-  padding: 20px;
+  padding: 18px 0 22px;
   margin-bottom: 28px;
-  border: 1px solid #dce7dd;
-  border-radius: 14px;
-  background: #ffffff;
+  border-top: 1px solid var(--km-border-strong, #cfc8b8);
+  border-bottom: 1px solid var(--km-border-strong, #cfc8b8);
+  background: transparent;
 }
 
 .eq-filter-field {
@@ -187,8 +188,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--km-border, #e1e6e0);
-  border-radius: 12px;
+  border: 1px solid var(--km-border, #e6e1d6);
+  border-radius: 6px;
   background: #ffffff;
   transition: border-color 150ms ease, transform 150ms ease;
 }

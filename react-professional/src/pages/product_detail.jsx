@@ -11,6 +11,7 @@ import {
   formatDate,
   formatPKR,
 } from "../utils/api.js";
+import { usePageSeo } from "../utils/useSeo.js";
 import "./product_detail.css";
 
 export default function ProductDetails() {
@@ -44,6 +45,49 @@ export default function ProductDetails() {
   const [submittedBooking, setSubmittedBooking] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(0);
+
+  const primaryRate =
+    equipment?.pricePerDay || equipment?.pricePerHour || equipment?.pricePerAcre;
+
+  usePageSeo({
+    title: equipment
+      ? `${equipment.name} — Rent in ${equipment.district || equipment.location} | Kissan Markaz`
+      : "Equipment Details | Kissan Markaz",
+    description: equipment
+      ? `Book ${equipment.name} (${equipment.equipmentCode || ""}) in ${equipment.location}. ${primaryRate ? `Starting from PKR ${primaryRate}.` : ""} Verified owner on Kissan Markaz.`
+      : "View agricultural machinery specifications, rates, availability, and farmer reviews on Kissan Markaz.",
+    canonicalPath: `/equipment/${id}`,
+    structuredData: equipment
+      ? {
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: equipment.name,
+          description:
+            equipment.description ||
+            `${CATEGORY_LABELS[equipment.category] || "Agricultural equipment"} available for rent in ${equipment.location}`,
+          sku: equipment.equipmentCode || equipment._id,
+          ...(equipment.images?.length ? { image: equipment.images } : {}),
+          offers: {
+            "@type": "Offer",
+            priceCurrency: "PKR",
+            price: primaryRate || 0,
+            availability:
+              equipment.status === "available"
+                ? "https://schema.org/InStock"
+                : "https://schema.org/OutOfStock",
+          },
+          ...(reviews.length > 0
+            ? {
+                aggregateRating: {
+                  "@type": "AggregateRating",
+                  ratingValue: ratingAverage,
+                  reviewCount: reviews.length,
+                },
+              }
+            : {}),
+        }
+      : null,
+  });
 
   useEffect(() => {
     if (cooldownSec <= 0) return;

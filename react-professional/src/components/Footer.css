@@ -1,8 +1,8 @@
 .km-footer-wrap {
   width: 100%;
-  margin-top: 48px;
-  border-top: 1px solid var(--km-border, #e1e6e0);
-  background: #ffffff;
+  margin-top: 0;
+  border-top: 1px solid var(--km-border, #e6e1d6);
+  background: var(--km-surface-subtle, #f3efe6);
 }
 
 .km-footer {

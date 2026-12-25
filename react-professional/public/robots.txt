@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Allow: /equipment
+Allow: /how-it-works
+Allow: /signup
+Allow: /login
+Disallow: /dashboard
+
+Sitemap: https://kissanmarkaz-website.web.app/sitemap.xml

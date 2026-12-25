@@ -1,7 +1,7 @@
 .km-navbar-wrap {
   width: 100%;
-  background: var(--km-surface, #ffffff);
-  border-bottom: 1px solid var(--km-border, #e1e6e0);
+  background: var(--km-bg, #faf8f3);
+  border-bottom: 1px solid var(--km-border, #e6e1d6);
 }
 
 .km-navbar {
@@ -16,10 +16,11 @@
 }
 
 .km-wordmark {
-  color: #163624;
-  font-size: 19px;
+  color: var(--km-forest, #132a1d);
+  font-family: var(--km-font-display, Georgia, serif);
+  font-size: 21px;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   text-decoration: none;
   white-space: nowrap;
 }
