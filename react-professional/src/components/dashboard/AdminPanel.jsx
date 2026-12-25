@@ -601,6 +601,14 @@ export default function AdminPanel() {
   const [logs, setLogs] = useState([]);
   const [emailStatus, setEmailStatus] = useState(null);
   const [testEmailTo, setTestEmailTo] = useState("");
+  const [maintConfig, setMaintConfig] = useState({
+    maintenanceMode: false,
+    maintenanceTitle: "Kissan Markaz is Under Scheduled Maintenance",
+    maintenanceMessage:
+      "We are upgrading our machinery and operator services for Dera Ghazi Khan Division. We will be back shortly — thank you for your patience.",
+    estimatedResumeAt: "",
+  });
+  const [savingMaint, setSavingMaint] = useState(false);
 
   const [userSearch, setUserSearch] = useState("");
   const [kycFilter, setKycFilter] = useState("all");
@@ -627,6 +635,7 @@ export default function AdminPanel() {
       dispRes,
       logsRes,
       emailRes,
+      maintRes,
     ] = await Promise.all([
       apiRequest("/api/admin/dashboard"),
       apiRequest("/api/admin/users"),
@@ -636,8 +645,19 @@ export default function AdminPanel() {
       apiRequest("/api/admin/disputes"),
       apiRequest("/api/admin/audit-logs"),
       apiRequest("/api/admin/email-status").catch(() => null),
+      apiRequest("/api/admin/maintenance").catch(() => null),
     ]);
-    return { dashRes, usersRes, eqRes, opRes, bkRes, dispRes, logsRes, emailRes };
+    return {
+      dashRes,
+      usersRes,
+      eqRes,
+      opRes,
+      bkRes,
+      dispRes,
+      logsRes,
+      emailRes,
+      maintRes,
+    };
   }
 
   async function loadAdminData() {
@@ -651,6 +671,7 @@ export default function AdminPanel() {
         dispRes,
         logsRes,
         emailRes,
+        maintRes,
       } = await fetchAdminPayload();
       setCounts(dashRes.counts || null);
       setCommissionReport(dashRes.commissionReport || null);
@@ -662,6 +683,7 @@ export default function AdminPanel() {
       setDisputes(dispRes.disputes || []);
       setLogs(logsRes.logs || []);
       if (emailRes) setEmailStatus(emailRes);
+      if (maintRes) setMaintConfig(maintRes);
     } catch (err) {
       setFeedback({ type: "error", text: err.message });
     } finally {
@@ -682,6 +704,7 @@ export default function AdminPanel() {
           dispRes,
           logsRes,
           emailRes,
+          maintRes,
         }) => {
           if (!active) return;
           setCounts(dashRes.counts || null);
@@ -694,6 +717,7 @@ export default function AdminPanel() {
           setDisputes(dispRes.disputes || []);
           setLogs(logsRes.logs || []);
           if (emailRes) setEmailStatus(emailRes);
+          if (maintRes) setMaintConfig(maintRes);
         },
       )
       .catch((err) => {
@@ -759,6 +783,36 @@ export default function AdminPanel() {
     link.download = `kissan-markaz-1pct-commission-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function handleSaveMaintenance(nextMode) {
+    setFeedback({ type: "", text: "" });
+    setSavingMaint(true);
+    try {
+      const res = await apiRequest("/api/admin/maintenance", {
+        method: "PATCH",
+        body: {
+          maintenanceMode: nextMode,
+          maintenanceTitle: maintConfig.maintenanceTitle,
+          maintenanceMessage: maintConfig.maintenanceMessage,
+          estimatedResumeAt: maintConfig.estimatedResumeAt,
+        },
+      });
+      setMaintConfig({
+        maintenanceMode: Boolean(res.maintenanceMode),
+        maintenanceTitle: res.maintenanceTitle || maintConfig.maintenanceTitle,
+        maintenanceMessage:
+          res.maintenanceMessage || maintConfig.maintenanceMessage,
+        estimatedResumeAt: res.estimatedResumeAt || "",
+      });
+      setFeedback({ type: "success", text: res.message });
+      window.dispatchEvent(new Event("km:maintenance-updated"));
+      await loadAdminData();
+    } catch (err) {
+      setFeedback({ type: "error", text: err.message });
+    } finally {
+      setSavingMaint(false);
+    }
   }
 
   function setReasonFor(id, val) {
@@ -1157,6 +1211,102 @@ export default function AdminPanel() {
                 </table>
               </div>
             )}
+          </section>
+
+          <section className="db-section">
+            <div className="db-section-head">
+              <div>
+                <h2>Global Site Maintenance Mode</h2>
+                <p className="db-meta" style={{ margin: 0 }}>
+                  When enabled, public visitors see a clean maintenance screen and only Admins can log in and test.
+                </p>
+              </div>
+              <span
+                className={`db-status ${
+                  maintConfig.maintenanceMode ? "db-status-suspended" : "db-status-approved"
+                }`}
+              >
+                {maintConfig.maintenanceMode ? "MAINTENANCE ACTIVE" : "LIVE & PUBLIC"}
+              </span>
+            </div>
+
+            <div className="db-form-grid" style={{ marginTop: "14px" }}>
+              <div className="db-field">
+                <label>Headline Shown on Maintenance Page</label>
+                <input
+                  type="text"
+                  value={maintConfig.maintenanceTitle}
+                  onChange={(e) =>
+                    setMaintConfig((prev) => ({
+                      ...prev,
+                      maintenanceTitle: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="db-field">
+                <label>Expected Back Online (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Today at 8:30 PM PKT"
+                  value={maintConfig.estimatedResumeAt}
+                  onChange={(e) =>
+                    setMaintConfig((prev) => ({
+                      ...prev,
+                      estimatedResumeAt: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="db-field db-field-full">
+                <label>Visitor Notice Message</label>
+                <textarea
+                  rows="2"
+                  value={maintConfig.maintenanceMessage}
+                  onChange={(e) =>
+                    setMaintConfig((prev) => ({
+                      ...prev,
+                      maintenanceMessage: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="db-card-actions">
+              <button
+                type="button"
+                className={`db-btn ${
+                  maintConfig.maintenanceMode ? "db-btn-primary" : "db-btn-danger"
+                }`}
+                disabled={savingMaint}
+                onClick={() => {
+                  const next = !maintConfig.maintenanceMode;
+                  if (
+                    !next ||
+                    window.confirm(
+                      "Enable Global Maintenance Mode? All non-admin visitors will see the maintenance screen.",
+                    )
+                  ) {
+                    handleSaveMaintenance(next);
+                  }
+                }}
+              >
+                {savingMaint
+                  ? "Updating..."
+                  : maintConfig.maintenanceMode
+                    ? "Turn Off Maintenance & Go Live"
+                    : "Enable Maintenance Mode"}
+              </button>
+              <button
+                type="button"
+                className="db-btn db-btn-secondary"
+                disabled={savingMaint}
+                onClick={() => handleSaveMaintenance(maintConfig.maintenanceMode)}
+              >
+                Save Maintenance Text
+              </button>
+            </div>
           </section>
 
           <section className="db-section">

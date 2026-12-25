@@ -9,6 +9,10 @@ dotenv.config({ path: fileURLToPath(new URL("./.env", import.meta.url)) });
 import connectdb from "./config/db.js";
 import { expireStalePendingBookings } from "./utils/bookingExpiryHelper.js";
 import { getEmailStatus } from "./utils/emailHelper.js";
+import {
+  getMaintenanceConfig,
+  maintenanceGuard,
+} from "./middleware/maintenanceMiddleware.js";
 import { UPLOADS_DIR } from "./controllers/Upload/uploadController.js";
 import authRoute from "./routes/Auth/authRoutes.js";
 import userRoute from "./routes/Auth/userRoutes.js";
@@ -56,6 +60,7 @@ app.use(
   }),
 );
 app.use(express.json());
+app.use(maintenanceGuard);
 app.use("/uploads", express.static(UPLOADS_DIR));
 
 app.use("/api/auth", authRoute);
@@ -77,11 +82,16 @@ app.get("/", (req, res) => {
   res.status(200).json({ message: "Kissan Markaz API is running" });
 });
 
-app.get("/api/health", (req, res) => {
+app.get("/api/health", async (req, res) => {
+  const maintenance = await getMaintenanceConfig();
   res.status(200).json({
     ok: true,
     service: "kissan-markaz-api",
     emailProvider: getEmailStatus().provider,
+    maintenanceMode: maintenance.maintenanceMode,
+    maintenanceTitle: maintenance.maintenanceTitle,
+    maintenanceMessage: maintenance.maintenanceMessage,
+    estimatedResumeAt: maintenance.estimatedResumeAt,
     uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
   });

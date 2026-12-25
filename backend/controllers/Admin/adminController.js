@@ -10,6 +10,11 @@ import Payment from "../../models/Payment.js";
 import Review from "../../models/Review.js";
 import AuditLog from "../../models/AuditLog.js";
 import Notification from "../../models/Notification.js";
+import PlatformSetting from "../../models/PlatformSetting.js";
+import {
+  getMaintenanceConfig,
+  invalidateMaintenanceCache,
+} from "../../middleware/maintenanceMiddleware.js";
 import { escapeRegex } from "../../utils/regexHelper.js";
 import { createUserNotification } from "../../utils/notifyHelper.js";
 import {
@@ -1043,4 +1048,64 @@ export const sendAdminTestEmail = async (req, res) => {
     message: `Test email sent to ${targetEmail} via ${result.provider}`,
     ...result,
   });
+};
+
+export const getAdminMaintenance = async (_req, res) => {
+  const config = await getMaintenanceConfig();
+  return res.status(200).json(config);
+};
+
+export const updateAdminMaintenance = async (req, res) => {
+  try {
+    const maintenanceMode = Boolean(req.body.maintenanceMode);
+    const maintenanceTitle =
+      req.body.maintenanceTitle?.trim() ||
+      "Kissan Markaz is Under Scheduled Maintenance";
+    const maintenanceMessage =
+      req.body.maintenanceMessage?.trim() ||
+      "We are upgrading our machinery and operator services for Dera Ghazi Khan Division. We will be back shortly — thank you for your patience.";
+    const estimatedResumeAt = req.body.estimatedResumeAt?.trim() || "";
+
+    const updated = await PlatformSetting.findOneAndUpdate(
+      { key: "global" },
+      {
+        key: "global",
+        maintenanceMode,
+        maintenanceTitle,
+        maintenanceMessage,
+        estimatedResumeAt,
+        updatedBy: req.user._id,
+      },
+      { upsert: true, returnDocument: "after" },
+    );
+
+    invalidateMaintenanceCache();
+
+    await AuditLog.create({
+      performedBy: req.user._id,
+      action: maintenanceMode
+        ? "MAINTENANCE_MODE_ENABLED"
+        : "MAINTENANCE_MODE_DISABLED",
+      targetType: "PlatformSetting",
+      targetId: updated._id,
+      details: maintenanceMode
+        ? `Maintenance enabled (${estimatedResumeAt || "no ETA"}): ${maintenanceTitle}`
+        : "Maintenance disabled — website restored to live public access",
+    });
+
+    return res.status(200).json({
+      message: maintenanceMode
+        ? "Maintenance Mode ENABLED — Public visitors now see the maintenance screen."
+        : "Maintenance Mode DISABLED — Website is back LIVE for everyone.",
+      maintenanceMode: updated.maintenanceMode,
+      maintenanceTitle: updated.maintenanceTitle,
+      maintenanceMessage: updated.maintenanceMessage,
+      estimatedResumeAt: updated.estimatedResumeAt,
+    });
+  } catch (error) {
+    console.error("Update maintenance mode error:", error);
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
 };

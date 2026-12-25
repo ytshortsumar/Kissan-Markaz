@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../../models/User.js";
+import { getMaintenanceConfig } from "../../middleware/maintenanceMiddleware.js";
 
 export const LoginUser = async (req, res) => {
   try {
@@ -24,6 +25,15 @@ export const LoginUser = async (req, res) => {
     if (userExist.accountStatus === "suspended") {
       return res.status(403).json({
         message: "Your account is suspended. Please contact support.",
+      });
+    }
+
+    const maintenance = await getMaintenanceConfig();
+    if (maintenance.maintenanceMode && userExist.role !== "admin") {
+      return res.status(503).json({
+        maintenanceMode: true,
+        message:
+          "Website is currently under scheduled maintenance. Only Admin login is permitted.",
       });
     }
 

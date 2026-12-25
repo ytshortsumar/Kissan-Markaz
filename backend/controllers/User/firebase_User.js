@@ -1,6 +1,7 @@
 import User from "../../models/User.js";
 import { validateDgKhanDivision } from "../../utils/regionHelper.js";
 import { createUserNotification } from "../../utils/notifyHelper.js";
+import { getMaintenanceConfig } from "../../middleware/maintenanceMiddleware.js";
 import {
   isFirebaseConfigured,
   verifyFirebaseToken,
@@ -38,6 +39,15 @@ export const firebaseSync = async (req, res) => {
     let user = await User.findOne({
       $or: [{ firebaseUid: decoded.uid }, { email }],
     });
+
+    const maintenance = await getMaintenanceConfig();
+    if (maintenance.maintenanceMode && (!user || user.role !== "admin")) {
+      return res.status(503).json({
+        maintenanceMode: true,
+        message:
+          "Website is currently under scheduled maintenance. Only Admin login is permitted.",
+      });
+    }
 
     if (!user) {
       const regionCheck = validateDgKhanDivision({
