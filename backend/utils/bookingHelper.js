@@ -87,14 +87,36 @@ export const calculatePriceBreakdown = ({
 
   let operatorCost = 0;
   if (operator && !equipment.operatorIncluded) {
+    const services = Array.isArray(operator.machineryServices)
+      ? operator.machineryServices
+      : [];
+    const matchingService =
+      services.find(
+        (s) =>
+          s.machineryType === equipment.category &&
+          s.isActive !== false &&
+          s.verificationStatus === "approved",
+      ) ||
+      services.find(
+        (s) => s.machineryType === equipment.category && s.isActive !== false,
+      );
+
+    const rateSource =
+      matchingService &&
+      (matchingService.pricePerDay ||
+        matchingService.pricePerHour ||
+        matchingService.pricePerAcre)
+        ? matchingService
+        : operator;
+
     let operatorRate =
-      operator.pricePerDay ||
-      (operator.pricePerHour ? operator.pricePerHour * 8 : operator.pricePerAcre) ||
+      rateSource.pricePerDay ||
+      (rateSource.pricePerHour ? rateSource.pricePerHour * 8 : rateSource.pricePerAcre) ||
       0;
     if (rentalUnit === "hour") {
-      operatorRate = operator.pricePerHour || Math.round((operator.pricePerDay || 0) / 8);
+      operatorRate = rateSource.pricePerHour || Math.round((rateSource.pricePerDay || 0) / 8);
     } else if (rentalUnit === "acre") {
-      operatorRate = operator.pricePerAcre || operator.pricePerDay || 0;
+      operatorRate = rateSource.pricePerAcre || rateSource.pricePerDay || 0;
     }
     operatorCost = Math.round(unitCount * operatorRate);
   }

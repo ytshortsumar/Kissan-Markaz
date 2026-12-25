@@ -1,6 +1,9 @@
 import express from "express";
 import {
   addOperator,
+  addOperatorService,
+  updateOperatorService,
+  deleteOperatorService,
   getOperators,
   getMyOperatorProfile,
 } from "../../controllers/Operator/add_Operator.js";
@@ -26,6 +29,24 @@ router.patch(
   protect,
   authorizeRoles("operator", "admin"),
   addOperator,
+);
+router.post(
+  "/services",
+  protect,
+  authorizeRoles("operator", "admin"),
+  addOperatorService,
+);
+router.patch(
+  "/services/:serviceId",
+  protect,
+  authorizeRoles("operator", "admin"),
+  updateOperatorService,
+);
+router.delete(
+  "/services/:serviceId",
+  protect,
+  authorizeRoles("operator", "admin"),
+  deleteOperatorService,
 );
 
 export default router;

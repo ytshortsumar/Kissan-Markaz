@@ -3,6 +3,7 @@ import FileUploader from "../FileUploader.jsx";
 import BookingInvoiceModal from "./BookingInvoiceModal.jsx";
 import {
   apiRequest,
+  CATEGORY_LABELS,
   formatDate,
   formatPKR,
   formatTelUrl,
@@ -533,12 +534,34 @@ export default function BookingsPanel({ bookings, user, onRefresh }) {
                         }
                       >
                         <option value="">No operator assigned</option>
-                        {verifiedOperators.map((op) => (
-                          <option key={op._id} value={op._id}>
-                            {op.user?.name || "Operator"} ({op.operatorCode || "OPR"}) —{" "}
-                            {op.serviceArea}
-                          </option>
-                        ))}
+                        {verifiedOperators.map((op) => {
+                          const cat = booking.equipment?.category;
+                          const matchedSrv = (op.machineryServices || []).find(
+                            (s) =>
+                              s.machineryType === cat &&
+                              s.isActive !== false &&
+                              s.verificationStatus === "approved",
+                          );
+                          const typesSummary = (op.machineryTypes || [])
+                            .map((t) => CATEGORY_LABELS[t] || t)
+                            .join(", ");
+                          const rateVal =
+                            matchedSrv?.pricePerDay ||
+                            matchedSrv?.pricePerHour ||
+                            op.pricePerDay ||
+                            op.pricePerHour;
+                          return (
+                            <option key={op._id} value={op._id}>
+                              {op.user?.name || "Operator"} ({op.operatorCode || "OPR"})
+                              {matchedSrv
+                                ? ` · Verified ${CATEGORY_LABELS[cat] || cat} (${matchedSrv.experienceYears || 0}y, ${formatPKR(rateVal)})`
+                                : typesSummary
+                                  ? ` · [${typesSummary}]`
+                                  : ""}{" "}
+                              — {op.serviceArea}
+                            </option>
+                          );
+                        })}
                       </select>
                       <button
                         type="button"

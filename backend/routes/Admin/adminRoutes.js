@@ -11,6 +11,7 @@ import {
   deleteAdminEquipment,
   getAdminOperators,
   verifyAdminOperator,
+  verifyAdminOperatorService,
   deleteAdminOperator,
   getAdminBookings,
   getAdminDisputes,
@@ -39,6 +40,7 @@ router.delete("/equipment/:id", deleteAdminEquipment);
 
 router.get("/operators", getAdminOperators);
 router.patch("/operators/:id/verification", verifyAdminOperator);
+router.patch("/operators/:id/services/:serviceId/verification", verifyAdminOperatorService);
 router.delete("/operators/:id", deleteAdminOperator);
 
 router.get("/bookings", getAdminBookings);

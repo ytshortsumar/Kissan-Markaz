@@ -699,13 +699,100 @@ export default function ProductDetails() {
                         onChange={(e) => setSelectedOperator(e.target.value)}
                       >
                         <option value="">No extra operator needed</option>
-                        {operators.map((op) => (
-                          <option key={op._id} value={op._id}>
-                            {op.user?.name || "Operator"} — {op.serviceArea} (
-                            {formatPKR(op.pricePerDay || op.pricePerHour || 0)})
-                          </option>
-                        ))}
+                        {operators.map((op) => {
+                          const matchedSrv = (op.machineryServices || []).find(
+                            (s) =>
+                              s.machineryType === equipment.category &&
+                              s.isActive !== false &&
+                              s.verificationStatus === "approved",
+                          );
+                          const displayRate =
+                            matchedSrv?.pricePerDay ||
+                            matchedSrv?.pricePerHour ||
+                            matchedSrv?.pricePerAcre ||
+                            op.pricePerDay ||
+                            op.pricePerHour ||
+                            0;
+                          return (
+                            <option key={op._id} value={op._id}>
+                              {op.user?.name || "Operator"} — {op.serviceArea} (
+                              {matchedSrv
+                                ? `${CATEGORY_LABELS[equipment.category] || equipment.category} Specialist · `
+                                : ""}
+                              {formatPKR(displayRate)})
+                            </option>
+                          );
+                        })}
                       </select>
+
+                      {(() => {
+                        const pickedOp = operators.find(
+                          (o) => o._id === selectedOperator,
+                        );
+                        if (!pickedOp) return null;
+                        const matchedSrv = (pickedOp.machineryServices || []).find(
+                          (s) =>
+                            s.machineryType === equipment.category &&
+                            s.isActive !== false,
+                        );
+                        if (!matchedSrv) return null;
+                        return (
+                          <div
+                            style={{
+                              marginTop: "8px",
+                              padding: "10px",
+                              borderRadius: "8px",
+                              border: "1px solid #d5e1d8",
+                              background: "#f7faf7",
+                              fontSize: "12.5px",
+                            }}
+                          >
+                            <strong>
+                              {matchedSrv.machineTitle ||
+                                CATEGORY_LABELS[matchedSrv.machineryType] ||
+                                "Operator Service"}
+                            </strong>{" "}
+                            · {matchedSrv.experienceYears || 0} yr(s) experience
+                            {matchedSrv.description && (
+                              <p style={{ margin: "4px 0 0", color: "#4f5f52" }}>
+                                {matchedSrv.description}
+                              </p>
+                            )}
+                            {Array.isArray(matchedSrv.images) &&
+                              matchedSrv.images.length > 0 && (
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    gap: "6px",
+                                    flexWrap: "wrap",
+                                    marginTop: "6px",
+                                  }}
+                                >
+                                  {matchedSrv.images.slice(0, 4).map((url, idx) => (
+                                    <a
+                                      key={idx}
+                                      href={url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      <img
+                                        src={url}
+                                        alt={`Operator ${idx + 1}`}
+                                        style={{
+                                          width: "52px",
+                                          height: "40px",
+                                          objectFit: "cover",
+                                          borderRadius: "6px",
+                                          border: "1px solid #d5e1d8",
+                                        }}
+                                      />
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
 

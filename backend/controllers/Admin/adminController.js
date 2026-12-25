@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import User from "../../models/User.js";
 import Equipment from "../../models/Equipment.js";
 import Operator from "../../models/Operator.js";
@@ -662,18 +663,23 @@ export const verifyAdminOperator = async (req, res) => {
       });
     }
 
-    const operator = await Operator.findByIdAndUpdate(
-      req.params.id,
-      {
-        verificationStatus,
-        verificationNote: reason,
-      },
-      { returnDocument: "after" },
-    );
+    const operator = await Operator.findById(req.params.id);
 
     if (!operator) {
       return res.status(404).json({ message: "Operator profile not found" });
     }
+
+    operator.verificationStatus = verificationStatus;
+    operator.verificationNote = reason;
+    if (verificationStatus === "approved" && Array.isArray(operator.machineryServices)) {
+      operator.machineryServices.forEach((srv) => {
+        if (srv.verificationStatus === "pending") {
+          srv.verificationStatus = "approved";
+          srv.verificationNote = reason || "Approved with operator profile";
+        }
+      });
+    }
+    await operator.save();
 
     await User.findByIdAndUpdate(operator.user, {
       kycStatus: verificationStatus,
@@ -708,6 +714,78 @@ export const verifyAdminOperator = async (req, res) => {
   } catch (error) {
     console.error("Admin verify operator error:", error);
 
+    return res.status(500).json({
+      message: "Something Went Wrong, Please Contact Support",
+    });
+  }
+};
+
+export const verifyAdminOperatorService = async (req, res) => {
+  try {
+    const { id, serviceId } = req.params;
+    const verificationStatus = req.body.verificationStatus;
+    const reason = req.body.reason?.trim() || "";
+
+    if (!mongoose.isValidObjectId(id) || !mongoose.isValidObjectId(serviceId)) {
+      return res.status(404).json({ message: "Operator or service not found" });
+    }
+
+    if (
+      !["approved", "rejected", "changes_requested"].includes(verificationStatus)
+    ) {
+      return res.status(400).json({ message: "Invalid service decision" });
+    }
+
+    if (
+      ["rejected", "changes_requested"].includes(verificationStatus) &&
+      !reason
+    ) {
+      return res.status(400).json({
+        message: "Please provide a reason when rejecting or requesting changes",
+      });
+    }
+
+    const operator = await Operator.findById(id);
+    if (!operator) {
+      return res.status(404).json({ message: "Operator profile not found" });
+    }
+
+    const service = operator.machineryServices.id(serviceId);
+    if (!service) {
+      return res.status(404).json({ message: "Machinery service section not found" });
+    }
+
+    service.verificationStatus = verificationStatus;
+    service.verificationNote = reason;
+    await operator.save();
+
+    await Promise.all([
+      AuditLog.create({
+        performedBy: req.user._id,
+        action: `OPERATOR_SERVICE_${verificationStatus.toUpperCase()}`,
+        targetType: "Operator",
+        targetId: operator._id,
+        details:
+          reason ||
+          `${operator.operatorCode || "Operator"} service ${service.serviceCode || service.machineryType} marked ${verificationStatus}`,
+      }),
+      createUserNotification({
+        userId: operator.user,
+        title: `Machinery Service ${verificationStatus.replace("_", " ")}`,
+        message: reason
+          ? `Your ${service.machineryType} service (${service.serviceCode || ""}) was ${verificationStatus.replace("_", " ")}: ${reason}`
+          : `Your ${service.machineryType} operator service (${service.serviceCode || ""}) has been ${verificationStatus}.`,
+        type: "system",
+      }),
+    ]);
+
+    return res.status(200).json({
+      message: `${service.machineryType} service ${verificationStatus.replace("_", " ")}`,
+      operator,
+      service,
+    });
+  } catch (error) {
+    console.error("Admin verify operator service error:", error);
     return res.status(500).json({
       message: "Something Went Wrong, Please Contact Support",
     });

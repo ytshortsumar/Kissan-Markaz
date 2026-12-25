@@ -218,7 +218,7 @@ export default function Dashboard() {
               className={activeTab === "operator" ? "is-active" : ""}
               onClick={() => setActiveTab("operator")}
             >
-              Profile, License &amp; KYC
+              Machinery Services, License &amp; KYC
             </button>
           ) : (
             <button

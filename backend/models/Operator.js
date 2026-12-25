@@ -1,6 +1,76 @@
 import mongoose from "mongoose";
 import { generateCode } from "../utils/codeGenerator.js";
 
+const machineryServiceSchema = mongoose.Schema(
+  {
+    serviceCode: {
+      type: String,
+      trim: true,
+    },
+    machineryType: {
+      type: String,
+      required: true,
+      trim: true,
+      lowercase: true,
+    },
+    machineTitle: {
+      type: String,
+      trim: true,
+    },
+    experienceYears: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    pricePerDay: {
+      type: Number,
+      min: 0,
+    },
+    pricePerHour: {
+      type: Number,
+      min: 0,
+    },
+    pricePerAcre: {
+      type: Number,
+      min: 0,
+    },
+    serviceArea: {
+      type: String,
+      trim: true,
+    },
+    certificateNumber: {
+      type: String,
+      trim: true,
+    },
+    description: {
+      type: String,
+      trim: true,
+    },
+    images: [
+      {
+        type: String,
+        trim: true,
+      },
+    ],
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+    verificationStatus: {
+      type: String,
+      enum: ["pending", "approved", "rejected", "changes_requested"],
+      default: "pending",
+    },
+    verificationNote: {
+      type: String,
+      trim: true,
+    },
+  },
+  {
+    timestamps: true,
+  },
+);
+
 const operatorSchema = mongoose.Schema(
   {
     operatorCode: {
@@ -24,6 +94,7 @@ const operatorSchema = mongoose.Schema(
         type: String,
       },
     ],
+    machineryServices: [machineryServiceSchema],
     languages: [
       {
         type: String,

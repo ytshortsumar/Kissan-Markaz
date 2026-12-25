@@ -1027,3 +1027,71 @@
   color: #163624;
   font-weight: 700;
 }
+
+.op-sections-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 8px 0 12px;
+  padding-top: 14px;
+  border-top: 1px solid #e4ece4;
+}
+
+.op-sections-header h3 {
+  margin: 0 0 4px;
+  color: #163624;
+  font-size: 16px;
+}
+
+.op-services-stack {
+  display: grid;
+  gap: 16px;
+}
+
+.op-service-form-card {
+  padding: 16px;
+  border: 1px solid #c9decb;
+  border-radius: 10px;
+  background: #f8fbf8;
+}
+
+.op-service-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #dce8de;
+}
+
+.op-service-form-head h4 {
+  margin: 2px 0 0;
+  color: #163624;
+  font-size: 15px;
+}
+
+.adm-op-services-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.adm-op-service-card {
+  padding: 12px 14px;
+  border: 1px solid #dce5dd;
+  border-radius: 8px;
+  background: #fafcfa;
+  display: grid;
+  gap: 10px;
+}
+
+.adm-op-service-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}

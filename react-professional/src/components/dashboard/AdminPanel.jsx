@@ -1366,7 +1366,10 @@ export default function AdminPanel() {
                         <p className="db-meta">
                           {opUser.email} · {opUser.phone || "No phone"} · License:{" "}
                           <strong>{op.licenseNumber || "Not provided"}</strong> ·{" "}
-                          {op.serviceArea}
+                          {op.serviceArea} ·{" "}
+                          <strong>
+                            {(op.machineryServices || []).length} machinery service(s)
+                          </strong>
                         </p>
                       </div>
                       <span
@@ -1457,6 +1460,185 @@ export default function AdminPanel() {
                             url={op.experienceCertificateImage}
                           />
                         </div>
+
+                        <div className="adm-section-label">
+                          Machinery Operation Services &amp; Separate Photos (
+                          {(op.machineryServices || []).length})
+                        </div>
+                        {!op.machineryServices || op.machineryServices.length === 0 ? (
+                          <p className="db-meta">
+                            No individual machinery service sections submitted yet.
+                          </p>
+                        ) : (
+                          <div className="adm-op-services-grid">
+                            {op.machineryServices.map((srv) => {
+                              const srvReason = reasons[srv._id] || "";
+                              const srvLabel =
+                                CATEGORY_LABELS[srv.machineryType] ||
+                                srv.machineryType;
+                              return (
+                                <div
+                                  key={srv._id || srv.serviceCode}
+                                  className="adm-op-service-card"
+                                >
+                                  <div className="adm-op-service-head">
+                                    <div>
+                                      <span className="db-mono">
+                                        {srv.serviceCode || "SRV"} · {srvLabel}
+                                      </span>
+                                      <h4 style={{ margin: "2px 0", color: "#163624" }}>
+                                        {srvLabel}
+                                        {srv.machineTitle
+                                          ? ` — ${srv.machineTitle}`
+                                          : ""}
+                                      </h4>
+                                    </div>
+                                    <div className="db-badges">
+                                      <span
+                                        className={`db-status db-status-${srv.verificationStatus || "pending"}`}
+                                      >
+                                        {(srv.verificationStatus || "pending").replace(
+                                          "_",
+                                          " ",
+                                        )}
+                                      </span>
+                                      <span className="db-status">
+                                        {srv.isActive !== false ? "Active" : "Paused"}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="adm-detail-grid">
+                                    <span>
+                                      <strong>Experience:</strong>{" "}
+                                      {srv.experienceYears || 0} year(s)
+                                    </span>
+                                    <span>
+                                      <strong>Rates (Day / Hr / Acre):</strong>{" "}
+                                      {formatPKR(srv.pricePerDay)} /{" "}
+                                      {formatPKR(srv.pricePerHour)} /{" "}
+                                      {formatPKR(srv.pricePerAcre)}
+                                    </span>
+                                    <span>
+                                      <strong>Permit / Cert No:</strong>{" "}
+                                      {srv.certificateNumber || "—"}
+                                    </span>
+                                    <span>
+                                      <strong>Area:</strong>{" "}
+                                      {srv.serviceArea || op.serviceArea || "—"}
+                                    </span>
+                                    {srv.description && (
+                                      <span className="db-field-full">
+                                        <strong>Work Notes:</strong> {srv.description}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {Array.isArray(srv.images) && srv.images.length > 0 ? (
+                                    <div className="adm-docs-grid">
+                                      {srv.images.map((imgUrl, idx) => (
+                                        <DocPreview
+                                          key={`${srv._id}-${idx}`}
+                                          label={`${srvLabel} Photo #${idx + 1}`}
+                                          url={imgUrl}
+                                        />
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <p className="db-meta">
+                                      No photos uploaded for this machinery service.
+                                    </p>
+                                  )}
+
+                                  {srv.verificationNote && (
+                                    <p className="db-meta">
+                                      <strong>Service Review Note:</strong>{" "}
+                                      {srv.verificationNote}
+                                    </p>
+                                  )}
+
+                                  {srv._id && (
+                                    <div className="adm-decision-bar">
+                                      <input
+                                        type="text"
+                                        placeholder={`Reason / note for ${srvLabel} service...`}
+                                        value={srvReason}
+                                        onChange={(e) =>
+                                          setReasonFor(srv._id, e.target.value)
+                                        }
+                                      />
+                                      <div className="db-card-actions">
+                                        <button
+                                          type="button"
+                                          className="db-btn db-btn-primary"
+                                          onClick={() =>
+                                            runAction(() =>
+                                              apiRequest(
+                                                `/api/admin/operators/${op._id}/services/${srv._id}/verification`,
+                                                {
+                                                  method: "PATCH",
+                                                  body: {
+                                                    verificationStatus: "approved",
+                                                    reason:
+                                                      srvReason ||
+                                                      `${srvLabel} service approved`,
+                                                  },
+                                                },
+                                              ),
+                                            )
+                                          }
+                                        >
+                                          Approve {srvLabel}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="db-btn db-btn-secondary"
+                                          onClick={() =>
+                                            runAction(() =>
+                                              apiRequest(
+                                                `/api/admin/operators/${op._id}/services/${srv._id}/verification`,
+                                                {
+                                                  method: "PATCH",
+                                                  body: {
+                                                    verificationStatus:
+                                                      "changes_requested",
+                                                    reason: srvReason,
+                                                  },
+                                                },
+                                              ),
+                                            )
+                                          }
+                                        >
+                                          Request Changes
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="db-btn db-btn-danger"
+                                          onClick={() =>
+                                            runAction(() =>
+                                              apiRequest(
+                                                `/api/admin/operators/${op._id}/services/${srv._id}/verification`,
+                                                {
+                                                  method: "PATCH",
+                                                  body: {
+                                                    verificationStatus: "rejected",
+                                                    reason: srvReason,
+                                                  },
+                                                },
+                                              ),
+                                            )
+                                          }
+                                        >
+                                          Reject {srvLabel}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
 
                         {op.verificationNote && (
                           <p className="db-meta">
