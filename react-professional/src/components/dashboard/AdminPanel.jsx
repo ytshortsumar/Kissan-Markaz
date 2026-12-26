@@ -78,13 +78,13 @@ function MachineStatusBadges({ item }) {
   );
 }
 
-function UserKycDossier({
+function UserDetailInspector({
   userRecord,
-  isExpanded,
-  onToggle,
   reasons,
   onReasonFor,
   onAction,
+  operatorProfile,
+  onOpenOperatorTab,
 }) {
   const u = userRecord;
   const reasonVal = reasons[u._id] || "";
@@ -103,23 +103,15 @@ function UserKycDossier({
       : "Not set";
 
   return (
-    <article className="db-card">
-      <div className="db-card-top">
+    <div className="adm-inspect-box adm-detail-pane-box">
+      <div className="adm-detail-head">
         <div>
-          {u.userCode && <span className="db-mono">{u.userCode}</span>}
+          <div className="adm-user-id-line">
+            {u.userCode && <span className="db-mono">{u.userCode}</span>}
+            <span className="adm-role-pill">{u.role}</span>
+          </div>
           <h3>{u.name}</h3>
-          <p className="db-meta">
-            {u.email} · {u.phone || "No phone"} · CNIC:{" "}
-            <strong>{u.cnicNumber || "Not provided"}</strong> ·{" "}
-            {u.district || "No district"}
-          </p>
-          {u.role === "owner" && (
-            <p className="db-meta">
-              <strong>Machinery Portfolio:</strong> {eqSummary.total} total ·{" "}
-              {eqSummary.approved} approved · {eqSummary.pending} pending ·{" "}
-              {eqSummary.rejected} rejected · {eqSummary.maintenance} faulty
-            </p>
-          )}
+          <p className="db-meta">{u.email}</p>
         </div>
         <div className="db-badges">
           <span className={`db-status db-status-${u.kycStatus || "not_submitted"}`}>
@@ -131,33 +123,21 @@ function UserKycDossier({
         </div>
       </div>
 
-      <div className="db-card-actions">
-        <button
-          type="button"
-          className="db-btn db-btn-secondary"
-          onClick={onToggle}
-        >
-          {isExpanded ? "Hide Full Details & Documents" : "View Full Details & Documents"}
-        </button>
-      </div>
-
-      {isExpanded && (
-        <div className="adm-inspect-box">
-          <div className="adm-section-label">Identity &amp; Contact Details</div>
-          <div className="adm-detail-grid">
-            <span>
-              <strong>Account ID:</strong> {u.userCode || "Pending ID"}
-            </span>
-            <span>
-              <strong>Full Name:</strong> {u.name}
-            </span>
-            <span>
-              <strong>Father / Business Name:</strong>{" "}
-              {u.fatherOrBusinessName || "—"}
-            </span>
-            <span>
-              <strong>Email:</strong> {u.email}
-            </span>
+      <div className="adm-section-label">Identity &amp; Contact Details</div>
+      <div className="adm-detail-grid">
+        <span>
+          <strong>Account ID:</strong> {u.userCode || "Pending ID"}
+        </span>
+        <span>
+          <strong>Full Name:</strong> {u.name}
+        </span>
+        <span>
+          <strong>Father / Business Name:</strong>{" "}
+          {u.fatherOrBusinessName || "—"}
+        </span>
+        <span>
+          <strong>Email:</strong> {u.email}
+        </span>
             <span>
               <strong>Phone / WhatsApp:</strong> {u.phone || "—"} /{" "}
               {u.whatsappNumber || "—"}
@@ -577,9 +557,42 @@ function UserKycDossier({
               )}
             </div>
           )}
-        </div>
-      )}
-    </article>
+
+          {u.role === "operator" && operatorProfile && (
+            <div className="adm-owner-machines">
+              <div className="adm-section-label">
+                Operator License &amp; Services Summary
+              </div>
+              <div className="adm-detail-grid" style={{ marginTop: "8px" }}>
+                <span>
+                  <strong>Operator Code:</strong> {operatorProfile.operatorCode || "—"}
+                </span>
+                <span>
+                  <strong>Verification:</strong>{" "}
+                  {(operatorProfile.verificationStatus || "pending").replace("_", " ")}
+                </span>
+                <span>
+                  <strong>Service Area:</strong> {operatorProfile.serviceArea || "—"}
+                </span>
+                <span>
+                  <strong>Machinery Services:</strong>{" "}
+                  {(operatorProfile.machineryServices || []).length}
+                </span>
+              </div>
+              {onOpenOperatorTab && (
+                <div style={{ marginTop: "10px" }}>
+                  <button
+                    type="button"
+                    className="db-btn db-btn-secondary"
+                    onClick={() => onOpenOperatorTab(operatorProfile._id)}
+                  >
+                    Inspect Operator License &amp; Services &rarr;
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+    </div>
   );
 }
 
@@ -611,7 +624,9 @@ export default function AdminPanel() {
   const [savingMaint, setSavingMaint] = useState(false);
 
   const [userSearch, setUserSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
   const [kycFilter, setKycFilter] = useState("all");
+  const [selectedUserId, setSelectedUserId] = useState("");
   const [eqFilter, setEqFilter] = useState("all");
   const [eqSearch, setEqSearch] = useState("");
   const [opFilter, setOpFilter] = useState("all");
@@ -852,6 +867,26 @@ export default function AdminPanel() {
     });
   }
 
+  const registeredUsersAll = users.filter((u) => {
+    if (u.role === "admin") return false;
+    if (roleFilter !== "all" && u.role !== roleFilter) return false;
+    if (kycFilter !== "all" && (u.kycStatus || "not_submitted") !== kycFilter) {
+      return false;
+    }
+    if (userSearch.trim()) {
+      const q = userSearch.trim().toLowerCase();
+      return (
+        u.userCode?.toLowerCase().includes(q) ||
+        u.name?.toLowerCase().includes(q) ||
+        u.email?.toLowerCase().includes(q) ||
+        u.cnicNumber?.toLowerCase().includes(q) ||
+        u.phone?.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const nonAdminUsersCount = users.filter((u) => u.role !== "admin").length;
   const ownersList = filterUsersByRole("owner");
   const farmersList = filterUsersByRole("farmer");
   const filteredEquipment = equipment.filter((e) => {
@@ -974,6 +1009,13 @@ export default function AdminPanel() {
           onClick={() => setAdminTab("overview")}
         >
           Overview
+        </button>
+        <button
+          type="button"
+          className={adminTab === "users" ? "is-active" : ""}
+          onClick={() => setAdminTab("users")}
+        >
+          Registered Users ({nonAdminUsersCount})
         </button>
         <button
           type="button"
@@ -1394,6 +1436,18 @@ export default function AdminPanel() {
                 type="button"
                 className="adm-queue-card"
                 onClick={() => {
+                  setRoleFilter("all");
+                  setKycFilter("all");
+                  setAdminTab("users");
+                }}
+              >
+                <strong>{nonAdminUsersCount}</strong>
+                <span>Manage Registered Users (2-Column View) &rarr;</span>
+              </button>
+              <button
+                type="button"
+                className="adm-queue-card"
+                onClick={() => {
                   setKycFilter("pending");
                   setAdminTab("owners");
                 }}
@@ -1439,88 +1493,235 @@ export default function AdminPanel() {
         </div>
       )}
 
-      {(adminTab === "owners" || adminTab === "farmers") && (
-        <section className="db-section">
-          <div className="db-section-head">
-            <h2>
-              {adminTab === "owners"
-                ? "Equipment Owners — KYC, Details & Machinery Portfolio"
-                : "Farmers — KYC & Land Documentation"}
-            </h2>
-            <div className="adm-filters">
-              <input
-                type="text"
-                className="db-select"
-                placeholder="Search ID (OWN/FRM), name, CNIC..."
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-              />
-              <select
-                className="db-select"
-                value={kycFilter}
-                onChange={(e) => setKycFilter(e.target.value)}
-              >
-                <option value="all">
-                  All KYC ({adminTab === "owners" ? ownerStats.total : farmerStats.total})
-                </option>
-                <option value="pending">
-                  Pending ({adminTab === "owners" ? ownerStats.pending : farmerStats.pending})
-                </option>
-                <option value="approved">
-                  Approved ({adminTab === "owners" ? ownerStats.approved : farmerStats.approved})
-                </option>
-                <option value="changes_requested">
-                  Changes Req ({adminTab === "owners" ? ownerStats.changes_requested : farmerStats.changes_requested})
-                </option>
-                <option value="rejected">
-                  Rejected ({adminTab === "owners" ? ownerStats.rejected : farmerStats.rejected})
-                </option>
-                <option value="not_submitted">
-                  Not Submitted ({adminTab === "owners" ? ownerStats.not_submitted : farmerStats.not_submitted})
-                </option>
-              </select>
-            </div>
-          </div>
+      {(adminTab === "users" || adminTab === "owners" || adminTab === "farmers") && (() => {
+        const activeDirectoryList =
+          adminTab === "users"
+            ? registeredUsersAll
+            : adminTab === "owners"
+              ? ownersList
+              : farmersList;
+        const activeSelectedUser =
+          activeDirectoryList.find((u) => u._id === selectedUserId) ||
+          activeDirectoryList[0] ||
+          null;
+        const selectedOperatorProfile =
+          activeSelectedUser?.role === "operator"
+            ? operators.find(
+                (op) =>
+                  String(op.user?._id || op.user) ===
+                  String(activeSelectedUser._id),
+              )
+            : null;
 
-          <div className="adm-summary-pills" style={{ marginBottom: "14px" }}>
-            <span className="adm-pill">
-              Total: {adminTab === "owners" ? ownerStats.total : farmerStats.total}
-            </span>
-            <span className="adm-pill adm-pill-ok">
-              Approved: {adminTab === "owners" ? ownerStats.approved : farmerStats.approved}
-            </span>
-            <span className="adm-pill adm-pill-warn">
-              Pending: {adminTab === "owners" ? ownerStats.pending : farmerStats.pending}
-            </span>
-            <span className="adm-pill">
-              Changes Req: {adminTab === "owners" ? ownerStats.changes_requested : farmerStats.changes_requested}
-            </span>
-            <span className="adm-pill adm-pill-bad">
-              Rejected: {adminTab === "owners" ? ownerStats.rejected : farmerStats.rejected}
-            </span>
-          </div>
-
-          {(adminTab === "owners" ? ownersList : farmersList).length === 0 ? (
-            <p className="db-empty">
-              No {adminTab === "owners" ? "equipment owners" : "farmers"} match this filter.
-            </p>
-          ) : (
-            <div className="db-cards-list">
-              {(adminTab === "owners" ? ownersList : farmersList).map((u) => (
-                <UserKycDossier
-                  key={u._id}
-                  userRecord={u}
-                  isExpanded={inspectId === u._id}
-                  onToggle={() => setInspectId(inspectId === u._id ? "" : u._id)}
-                  reasons={reasons}
-                  onReasonFor={setReasonFor}
-                  onAction={runAction}
+        return (
+          <section className="db-section">
+            <div className="db-section-head">
+              <h2>
+                {adminTab === "users"
+                  ? "Registered Users — 2-Column Directory & Full Inspector"
+                  : adminTab === "owners"
+                    ? "Equipment Owners — 2-Column Directory & Machinery Portfolio"
+                    : "Farmers — 2-Column Directory & Land Documentation"}
+              </h2>
+              <div className="adm-filters">
+                {adminTab === "users" && (
+                  <select
+                    className="db-select"
+                    aria-label="Filter by user role"
+                    value={roleFilter}
+                    onChange={(e) => setRoleFilter(e.target.value)}
+                  >
+                    <option value="all">
+                      All Roles ({nonAdminUsersCount})
+                    </option>
+                    <option value="owner">
+                      Owners ({users.filter((u) => u.role === "owner").length})
+                    </option>
+                    <option value="farmer">
+                      Farmers ({users.filter((u) => u.role === "farmer").length})
+                    </option>
+                    <option value="operator">
+                      Operators ({users.filter((u) => u.role === "operator").length})
+                    </option>
+                  </select>
+                )}
+                <input
+                  type="text"
+                  className="db-select"
+                  placeholder="Search ID, name, email, phone, CNIC..."
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
                 />
-              ))}
+                <select
+                  className="db-select"
+                  aria-label="Filter by KYC status"
+                  value={kycFilter}
+                  onChange={(e) => setKycFilter(e.target.value)}
+                >
+                  <option value="all">All KYC ({activeDirectoryList.length})</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="changes_requested">Changes Req</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="not_submitted">Not Submitted</option>
+                </select>
+              </div>
             </div>
-          )}
-        </section>
-      )}
+
+            {adminTab !== "users" && (
+              <div className="adm-summary-pills" style={{ marginBottom: "14px" }}>
+                <span className="adm-pill">
+                  Total: {adminTab === "owners" ? ownerStats.total : farmerStats.total}
+                </span>
+                <span className="adm-pill adm-pill-ok">
+                  Approved: {adminTab === "owners" ? ownerStats.approved : farmerStats.approved}
+                </span>
+                <span className="adm-pill adm-pill-warn">
+                  Pending: {adminTab === "owners" ? ownerStats.pending : farmerStats.pending}
+                </span>
+                <span className="adm-pill">
+                  Changes Req: {adminTab === "owners" ? ownerStats.changes_requested : farmerStats.changes_requested}
+                </span>
+                <span className="adm-pill adm-pill-bad">
+                  Rejected: {adminTab === "owners" ? ownerStats.rejected : farmerStats.rejected}
+                </span>
+              </div>
+            )}
+
+            {activeDirectoryList.length === 0 ? (
+              <p className="db-empty">
+                No {adminTab === "users" ? "registered users" : adminTab === "owners" ? "equipment owners" : "farmers"} match this filter.
+              </p>
+            ) : (
+              <div className="adm-users-two-col">
+                <div className="adm-users-list-col" role="list" aria-label="Registered users list">
+                  {activeDirectoryList.map((u) => {
+                    const isSelected = activeSelectedUser?._id === u._id;
+                    const quickReason = reasons[u._id] || "";
+                    return (
+                      <div
+                        key={u._id}
+                        role="listitem"
+                        className={`adm-user-row ${isSelected ? "is-selected" : ""}`}
+                      >
+                        <div className="adm-user-row-top">
+                          <div className="adm-user-id-line">
+                            {u.userCode && <span className="db-mono">{u.userCode}</span>}
+                            <span className="adm-role-pill">{u.role}</span>
+                          </div>
+                          <div className="db-badges">
+                            <span className={`db-status db-status-${u.kycStatus || "not_submitted"}`}>
+                              {(u.kycStatus || "not_submitted").replace("_", " ")}
+                            </span>
+                            <span className={`db-status db-status-${u.accountStatus}`}>
+                              {u.accountStatus}
+                            </span>
+                          </div>
+                        </div>
+
+                        <h3 className="adm-user-name">{u.name}</h3>
+                        <p className="adm-user-email">{u.email}</p>
+                        <p className="adm-user-sub">
+                          {u.phone || "No phone"} · {u.district || "Dera Ghazi Khan"}
+                          {u.role === "owner" && ` · ${u.equipmentSummary?.total || 0} machine(s)`}
+                        </p>
+
+                        <div className="adm-user-row-actions">
+                          <button
+                            type="button"
+                            className={`db-btn ${isSelected ? "db-btn-primary" : "db-btn-secondary"}`}
+                            onClick={() => {
+                              setSelectedUserId(u._id);
+                              const pane = document.getElementById("adm-user-detail-pane");
+                              if (pane && window.innerWidth <= 960) {
+                                pane.scrollIntoView({ behavior: "smooth", block: "start" });
+                              }
+                            }}
+                          >
+                            {isSelected ? "Viewing Details" : "Full Details"}
+                          </button>
+                          <button
+                            type="button"
+                            className="db-btn db-btn-secondary"
+                            onClick={() =>
+                              runAction(() =>
+                                apiRequest(`/api/admin/users/${u._id}/status`, {
+                                  method: "PATCH",
+                                  body: {
+                                    accountStatus:
+                                      u.accountStatus === "active"
+                                        ? "suspended"
+                                        : "active",
+                                    reason:
+                                      quickReason ||
+                                      (u.accountStatus === "active"
+                                        ? "Suspended from Registered Users directory"
+                                        : "Restored by Admin"),
+                                  },
+                                }),
+                              )
+                            }
+                          >
+                            {u.accountStatus === "active" ? "Suspend" : "Restore"}
+                          </button>
+                          <button
+                            type="button"
+                            className="db-btn db-btn-danger"
+                            onClick={() => {
+                              const extra =
+                                u.role === "owner"
+                                  ? ` and ALL ${(u.equipmentList || []).length} owned machinery listings`
+                                  : "";
+                              if (
+                                window.confirm(
+                                  `Delete ${u.name} (${u.userCode || u.role})${extra} permanently?`,
+                                )
+                              ) {
+                                runAction(() =>
+                                  apiRequest(`/api/admin/users/${u._id}`, {
+                                    method: "DELETE",
+                                    body: {
+                                      reason:
+                                        quickReason ||
+                                        "Removed by Admin from Registered Users directory",
+                                    },
+                                  }),
+                                );
+                              }
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div id="adm-user-detail-pane" className="adm-user-detail-col">
+                  {activeSelectedUser ? (
+                    <UserDetailInspector
+                      userRecord={activeSelectedUser}
+                      reasons={reasons}
+                      onReasonFor={setReasonFor}
+                      onAction={runAction}
+                      operatorProfile={selectedOperatorProfile}
+                      onOpenOperatorTab={(opId) => {
+                        setAdminTab("operators");
+                        setInspectId(opId);
+                      }}
+                    />
+                  ) : (
+                    <p className="db-empty">
+                      Select a user on the left and click Full Details to inspect documents and actions.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {adminTab === "operators" && (
         <section className="db-section">
