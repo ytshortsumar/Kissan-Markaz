@@ -2873,10 +2873,15 @@ export default function AdminPanel() {
             <ul className="db-log-list">
               {logs.map((log) => (
                 <li key={log._id}>
-                  <strong>{log.action}</strong> ({log.targetType}) — {log.details} ·{" "}
+                  <strong>{log.action}</strong>{" "}
+                  ({log.severity ? `${log.severity.toUpperCase()} · ` : ""}{log.targetType}) — {log.details} ·{" "}
                   <span>
-                    by {log.performedBy?.name || "Admin"} on{" "}
-                    {formatDate(log.createdAt)}
+                    by{" "}
+                    {log.performedBy?.name ||
+                      (log.targetType === "Security"
+                        ? log.ipAddress || "External IP"
+                        : "Admin")}{" "}
+                    on {formatDate(log.createdAt)}
                   </span>
                 </li>
               ))}

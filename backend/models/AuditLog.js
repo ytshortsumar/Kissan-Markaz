@@ -5,7 +5,7 @@ const auditLogSchema = mongoose.Schema(
     performedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      required: false,
     },
     action: {
       type: String,
@@ -17,6 +17,15 @@ const auditLogSchema = mongoose.Schema(
     },
     targetId: {
       type: mongoose.Schema.Types.ObjectId,
+    },
+    ipAddress: {
+      type: String,
+      trim: true,
+    },
+    severity: {
+      type: String,
+      enum: ["info", "warning", "critical"],
+      default: "info",
     },
     details: {
       type: String,

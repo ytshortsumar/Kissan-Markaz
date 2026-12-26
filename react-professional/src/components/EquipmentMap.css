@@ -63,3 +63,9 @@
 .km-map-popup a:hover {
   text-decoration: underline;
 }
+
+@media (max-width: 600px) {
+  .km-eq-map {
+    height: 320px;
+  }
+}

@@ -2,6 +2,32 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../../models/User.js";
 import { getMaintenanceConfig } from "../../middleware/maintenanceMiddleware.js";
+import {
+  getClientIp,
+  reportSecurityIncident,
+} from "../../utils/securityAlertHelper.js";
+
+const failedLoginsByIp = new Map();
+
+function recordFailedLogin(req, email) {
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const prev = failedLoginsByIp.get(ip);
+  const next =
+    !prev || now > prev.resetAt
+      ? { count: 1, resetAt: now + 10 * 60 * 1000 }
+      : { count: prev.count + 1, resetAt: prev.resetAt };
+  failedLoginsByIp.set(ip, next);
+
+  if (next.count >= 5) {
+    reportSecurityIncident({
+      req,
+      action: "BRUTE_FORCE_LOGIN_ATTEMPTS",
+      severity: "critical",
+      details: `${next.count} failed login attempts in 10m targeting "${email || "unknown"}"`,
+    }).catch(() => {});
+  }
+}
 
 export const LoginUser = async (req, res) => {
   try {
@@ -17,6 +43,7 @@ export const LoginUser = async (req, res) => {
     const userExist = await User.findOne({ email });
 
     if (!userExist) {
+      recordFailedLogin(req, email);
       return res.status(404).json({
         message: "User Not Found",
       });
@@ -45,6 +72,7 @@ export const LoginUser = async (req, res) => {
 
     const isMatch = await bcrypt.compare(password, userExist.password);
     if (!isMatch) {
+      recordFailedLogin(req, email);
       return res.status(400).json({
         message: "Invalid Credentials",
       });

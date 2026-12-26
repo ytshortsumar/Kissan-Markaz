@@ -102,6 +102,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .eq-filter-field label {
@@ -112,6 +114,9 @@
 
 .eq-filter-field input,
 .eq-filter-field select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 42px;
   padding: 9px 12px;
   border: 1px solid #d5e1d8;
@@ -119,6 +124,8 @@
   background: #fbfdfb;
   color: #24382b;
   font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .eq-filter-actions {
@@ -435,7 +442,27 @@
 @media (max-width: 600px) {
   .eq-filters,
   .eq-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .eq-filter-actions-wide {
+    grid-column: span 1;
+  }
+
+  .eq-filter-actions {
+    flex-wrap: wrap;
+  }
+
+  .eq-filter-actions > button {
+    flex: 1 1 100%;
+  }
+
+  .eq-view-toggle {
+    width: 100%;
+  }
+
+  .eq-view-toggle button {
+    flex: 1;
   }
 }
 

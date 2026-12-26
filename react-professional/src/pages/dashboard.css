@@ -86,7 +86,14 @@
   gap: 24px;
 }
 
+.db-stack > *,
+.db-form-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .db-section {
+  max-width: 100%;
   padding: 22px 24px;
   border: 1px solid var(--km-border, #e6e1d6);
   border-radius: 8px;
@@ -482,6 +489,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .db-field-full {
@@ -497,6 +506,9 @@
 .db-field input,
 .db-field select,
 .db-field textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   padding: 10px 12px;
   border: 1px solid #d5e1d8;
   border-radius: 8px;
@@ -1129,4 +1141,41 @@
   border: 1px solid #27834b;
   border-radius: 10px;
   background: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .db-section {
+    padding: 16px;
+  }
+
+  .db-tabs {
+    gap: 4px 12px;
+  }
+
+  .db-inline-form input,
+  .db-inline-form select,
+  .db-inline-form button {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .db-party-grid,
+  .km-invoice-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .km-invoice-sheet {
+    padding: 16px;
+  }
+
+  .km-invoice-id {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .db-metrics-grid,
+  .adm-counts-grid {
+    grid-template-columns: 1fr;
+  }
 }

@@ -12,8 +12,9 @@ import { createRateLimiter } from "../../middleware/rateLimitMiddleware.js";
 const router = express.Router();
 const authLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: 12,
   namespace: "auth_attempts",
+  severity: "critical",
   message: "Too many authentication attempts. Please try again later.",
 });
 

@@ -13,6 +13,11 @@ import {
   getMaintenanceConfig,
   maintenanceGuard,
 } from "./middleware/maintenanceMiddleware.js";
+import {
+  securityHeaders,
+  sanitizeAndDetectAttacks,
+} from "./middleware/securityMiddleware.js";
+import { createRateLimiter } from "./middleware/rateLimitMiddleware.js";
 import { UPLOADS_DIR } from "./controllers/Upload/uploadController.js";
 import authRoute from "./routes/Auth/authRoutes.js";
 import userRoute from "./routes/Auth/userRoutes.js";
@@ -30,6 +35,7 @@ import adminRoute from "./routes/Admin/adminRoutes.js";
 import uploadRoute from "./routes/Upload/uploadRoutes.js";
 
 const app = express();
+app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
 const clientUrls = (process.env.CLIENT_URL || "")
@@ -47,6 +53,15 @@ const allowedOrigins = Array.from(
   ]),
 );
 
+const globalApiLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 180,
+  namespace: "api_global",
+  severity: "warning",
+  message: "Too many requests from this IP. Please slow down.",
+});
+
+app.use(securityHeaders);
 app.use(
   cors({
     origin(origin, callback) {
@@ -59,7 +74,10 @@ app.use(
     credentials: true,
   }),
 );
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: false, limit: "1mb" }));
+app.use(sanitizeAndDetectAttacks);
+app.use("/api", globalApiLimiter);
 app.use(maintenanceGuard);
 app.use("/uploads", express.static(UPLOADS_DIR));
 

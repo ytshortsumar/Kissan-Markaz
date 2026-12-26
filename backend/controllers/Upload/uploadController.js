@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
+import { reportSecurityIncident } from "../../utils/securityAlertHelper.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const UPLOADS_DIR = path.resolve(__dirname, "../../uploads");
@@ -111,9 +112,55 @@ async function persistUploadedFile(file, req) {
   };
 }
 
+function hasValidMagicBytes(file) {
+  const buf = file?.buffer;
+  if (!buf || buf.length < 4) return false;
+  const mime = file.mimetype;
+  if (mime === "image/jpeg" || mime === "image/jpg") {
+    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  }
+  if (mime === "image/png") {
+    return (
+      buf.length >= 8 &&
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47 &&
+      buf[4] === 0x0d &&
+      buf[5] === 0x0a &&
+      buf[6] === 0x1a &&
+      buf[7] === 0x0a
+    );
+  }
+  if (mime === "image/webp") {
+    return (
+      buf.length >= 12 &&
+      buf.toString("ascii", 0, 4) === "RIFF" &&
+      buf.toString("ascii", 8, 12) === "WEBP"
+    );
+  }
+  if (mime === "application/pdf") {
+    return buf.toString("ascii", 0, 5) === "%PDF-";
+  }
+  return false;
+}
+
 export const uploadSingleFile = async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ message: "Please select a file to upload" });
+  }
+
+  if (!hasValidMagicBytes(req.file)) {
+    reportSecurityIncident({
+      req,
+      userId: req.user?._id,
+      action: "MALICIOUS_UPLOAD_BLOCKED",
+      severity: "critical",
+      details: `Spoofed file signature blocked: "${req.file.originalname}" (${req.file.mimetype})`,
+    }).catch(() => {});
+    return res.status(400).json({
+      message: "Invalid or corrupted file signature. Only genuine JPG, PNG, WebP, or PDF files are allowed.",
+    });
   }
 
   try {
@@ -138,6 +185,20 @@ export const uploadMultipleFiles = async (req, res) => {
     return res
       .status(400)
       .json({ message: "Please select at least one file to upload" });
+  }
+
+  const invalidFile = req.files.find((file) => !hasValidMagicBytes(file));
+  if (invalidFile) {
+    reportSecurityIncident({
+      req,
+      userId: req.user?._id,
+      action: "MALICIOUS_UPLOAD_BLOCKED",
+      severity: "critical",
+      details: `Spoofed file signature blocked in batch upload: "${invalidFile.originalname}" (${invalidFile.mimetype})`,
+    }).catch(() => {});
+    return res.status(400).json({
+      message: "One or more files failed file-signature verification. Only genuine JPG, PNG, WebP, or PDF files are allowed.",
+    });
   }
 
   try {

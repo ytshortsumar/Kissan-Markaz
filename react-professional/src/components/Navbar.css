@@ -124,16 +124,32 @@
   .km-navbar {
     flex-wrap: wrap;
     padding-block: 12px;
-    gap: 10px 16px;
+    gap: 10px 12px;
+  }
+
+  .km-nav-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
   }
 
   .km-nav-links {
     order: 3;
     width: 100%;
+    flex-wrap: wrap;
     justify-content: flex-start;
-    gap: 20px;
+    gap: 10px 16px;
     padding-top: 10px;
     border-top: 1px solid #edf0ec;
+  }
+
+  .km-bell-dropdown {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 64px;
+    width: auto;
+    max-width: calc(100vw - 24px);
   }
 }
 

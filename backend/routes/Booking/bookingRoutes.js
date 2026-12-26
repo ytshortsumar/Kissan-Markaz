@@ -22,7 +22,14 @@ const bookingSubmitLimiter = createRateLimiter({
   message: "Too many booking attempts. Please wait a minute before trying again.",
 });
 
-router.post("/quote", quoteBooking);
+const bookingQuoteLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 35,
+  namespace: "booking_quote",
+  message: "Too many price quote requests. Please wait a moment.",
+});
+
+router.post("/quote", bookingQuoteLimiter, quoteBooking);
 router.post("/add_booking", protect, authorizeRoles("farmer"), bookingSubmitLimiter, addBooking);
 router.post("/", protect, authorizeRoles("farmer"), bookingSubmitLimiter, addBooking);
 router.get("/mine", protect, getMyBookings);

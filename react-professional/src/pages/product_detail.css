@@ -30,9 +30,15 @@
 
 .pd-layout {
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 28px;
   align-items: start;
+}
+
+.pd-layout > *,
+.pd-main > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .pd-hero-card,
@@ -428,11 +434,27 @@
 
 @media (max-width: 900px) {
   .pd-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .pd-booking-card {
     position: static;
+  }
+}
+
+@media (max-width: 520px) {
+  .pd-hero-card,
+  .pd-section,
+  .pd-booking-card {
+    padding: 16px;
+  }
+
+  .pd-image-box {
+    height: 220px;
+  }
+
+  .pd-op-toggle {
+    grid-template-columns: 1fr;
   }
 }
 

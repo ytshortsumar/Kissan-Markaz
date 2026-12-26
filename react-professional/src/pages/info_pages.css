@@ -304,8 +304,20 @@
 }
 
 @media (max-width: 760px) {
+  .info-hero {
+    padding: 24px 18px;
+  }
+
+  .about-support-box {
+    padding: 18px;
+  }
+
+  .about-member-body {
+    padding: 18px;
+  }
+
   .about-support-grid,
   .about-team-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

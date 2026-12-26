@@ -28,6 +28,8 @@ html,
 body {
   margin: 0;
   padding: 0;
+  max-width: 100%;
+  overflow-x: clip;
   background: var(--km-bg);
   color: var(--km-ink);
   font-family: var(--km-font);
@@ -35,11 +37,19 @@ body {
   line-height: 1.55;
 }
 
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
 button,
 input,
 select,
 textarea {
   font-family: inherit;
+  max-width: 100%;
 }
 
 img {

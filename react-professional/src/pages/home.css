@@ -1,5 +1,7 @@
 .home-page {
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   background: var(--km-bg);
@@ -12,10 +14,17 @@
   padding: clamp(28px, 4vw, 52px) clamp(16px, 4vw, 32px) 48px;
 }
 
+.home-main > *,
+.home-hero > *,
+.home-search-form > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* Editorial Hero — Open warm canvas, zero outer box */
 .home-hero {
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   gap: clamp(24px, 4vw, 56px);
   align-items: center;
   padding-bottom: clamp(32px, 4vw, 48px);
@@ -137,6 +146,7 @@
 
 /* Integrated Deep Pine Search Strip */
 .home-search-strip {
+  max-width: 100%;
   padding: 20px 24px;
   border-radius: 6px;
   background: var(--km-forest);
@@ -145,7 +155,7 @@
 
 .home-search-form {
   display: grid;
-  grid-template-columns: 1fr 1.15fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto;
   gap: 16px;
   align-items: end;
 }
@@ -154,6 +164,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .home-search-field label {
@@ -165,6 +177,9 @@
 }
 
 .home-search-field select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   padding: 9px 12px;
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -172,6 +187,8 @@
   background: #ffffff;
   color: var(--km-ink);
   font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .home-search-btns {
@@ -617,11 +634,11 @@
   .home-hero,
   .home-search-form,
   .home-band-inner {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .home-ledger-list li a {
-    grid-template-columns: 36px 1fr auto;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
   }
 
   .home-ledger-sub {
@@ -635,15 +652,30 @@
 }
 
 @media (max-width: 600px) {
+  .home-search-strip {
+    padding: 16px;
+  }
+
   .home-hero-stats,
   .home-search-btns,
   .home-featured-grid,
   .home-division-grid,
   .home-band-cols {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .home-search-btns {
     display: grid;
+    width: 100%;
+  }
+
+  .home-search-submit,
+  .home-gps-btn {
+    width: 100%;
+  }
+
+  .home-division-top {
+    flex-wrap: wrap;
+    gap: 6px;
   }
 }

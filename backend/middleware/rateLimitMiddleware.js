@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import mongoose from "mongoose";
 import RateLimitEntry from "../models/RateLimitEntry.js";
+import { reportSecurityIncident } from "../utils/securityAlertHelper.js";
 
 const fallbackHits = new Map();
 
@@ -13,6 +14,8 @@ export function createRateLimiter({
   message = "Too many requests. Please wait a moment and try again.",
   keyByUser = false,
   namespace = crypto.randomBytes(4).toString("hex"),
+  alertOnLimit = true,
+  severity = "warning",
 } = {}) {
   return async (req, res, next) => {
     const now = Date.now();
@@ -21,6 +24,17 @@ export function createRateLimiter({
         ? `user:${req.user._id}`
         : `ip:${req.ip || req.socket?.remoteAddress || "unknown"}`;
     const key = `${namespace}:${identity}`;
+
+    const notifyLimitHit = (retryAfterSec) => {
+      if (!alertOnLimit) return;
+      reportSecurityIncident({
+        req,
+        userId: req.user?._id,
+        action: `RATE_LIMIT_${String(namespace).toUpperCase()}`,
+        severity,
+        details: `Rate limit exceeded (${max} max per ${Math.round(windowMs / 1000)}s). Retry-After: ${retryAfterSec}s`,
+      }).catch(() => {});
+    };
 
     if (mongoose.connection.readyState !== 1) {
       const entry = fallbackHits.get(key);
@@ -31,6 +45,7 @@ export function createRateLimiter({
       if (entry.count >= max) {
         const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
         res.setHeader("Retry-After", String(retryAfterSec));
+        notifyLimitHit(retryAfterSec);
         return res.status(429).json({
           message: `${message} (Retry in ${retryAfterSec}s)`,
           retryAfterSeconds: retryAfterSec,
@@ -41,7 +56,6 @@ export function createRateLimiter({
     }
 
     try {
-      const nowDate = new Date(now);
       const existing = await RateLimitEntry.findOne({ key }).lean();
 
       if (!existing || new Date(existing.resetAt).getTime() <= now) {
@@ -60,6 +74,7 @@ export function createRateLimiter({
           Math.ceil((new Date(existing.resetAt).getTime() - now) / 1000),
         );
         res.setHeader("Retry-After", String(retryAfterSec));
+        notifyLimitHit(retryAfterSec);
         return res.status(429).json({
           message: `${message} (Retry in ${retryAfterSec}s)`,
           retryAfterSeconds: retryAfterSec,
