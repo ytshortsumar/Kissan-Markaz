@@ -14,8 +14,9 @@ export function createRateLimiter({
   message = "Too many requests. Please wait a moment and try again.",
   keyByUser = false,
   namespace = crypto.randomBytes(4).toString("hex"),
-  alertOnLimit = true,
+  alertOnLimit = false,
   severity = "warning",
+  onLimit = null,
 } = {}) {
   return async (req, res, next) => {
     const now = Date.now();
@@ -25,9 +26,12 @@ export function createRateLimiter({
         : `ip:${req.ip || req.socket?.remoteAddress || "unknown"}`;
     const key = `${namespace}:${identity}`;
 
-    const notifyLimitHit = (retryAfterSec) => {
+    const notifyLimitHit = async (retryAfterSec) => {
+      if (typeof onLimit === "function") {
+        await onLimit(req, retryAfterSec).catch(() => {});
+      }
       if (!alertOnLimit) return;
-      reportSecurityIncident({
+      await reportSecurityIncident({
         req,
         userId: req.user?._id,
         action: `RATE_LIMIT_${String(namespace).toUpperCase()}`,
@@ -45,7 +49,7 @@ export function createRateLimiter({
       if (entry.count >= max) {
         const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
         res.setHeader("Retry-After", String(retryAfterSec));
-        notifyLimitHit(retryAfterSec);
+        await notifyLimitHit(retryAfterSec);
         return res.status(429).json({
           message: `${message} (Retry in ${retryAfterSec}s)`,
           retryAfterSeconds: retryAfterSec,
@@ -74,7 +78,7 @@ export function createRateLimiter({
           Math.ceil((new Date(existing.resetAt).getTime() - now) / 1000),
         );
         res.setHeader("Retry-After", String(retryAfterSec));
-        notifyLimitHit(retryAfterSec);
+        await notifyLimitHit(retryAfterSec);
         return res.status(429).json({
           message: `${message} (Retry in ${retryAfterSec}s)`,
           retryAfterSeconds: retryAfterSec,

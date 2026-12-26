@@ -7,11 +7,18 @@ import {
 import {
   getClientIp,
   reportSecurityIncident,
+  sendSecurityAlertDirect,
 } from "../utils/securityAlertHelper.js";
 
 const invalidTokenCounter = new Map();
 
 function trackInvalidAuthAttempt(req, reason) {
+  const isAdminPath =
+    String(req.originalUrl || "").startsWith("/api/admin") ||
+    String(req.originalUrl || "").startsWith("/api/getUser") ||
+    String(req.originalUrl || "").startsWith("/api/audit-log");
+  if (!isAdminPath) return;
+
   const ip = getClientIp(req);
   const now = Date.now();
   const prev = invalidTokenCounter.get(ip);
@@ -26,7 +33,8 @@ function trackInvalidAuthAttempt(req, reason) {
       req,
       action: "INVALID_TOKEN_PROBING",
       severity: "warning",
-      details: `${nextEntry.count} invalid auth token attempts in 5m (${reason})`,
+      cooldownMs: 0,
+      details: `${nextEntry.count} invalid auth token attempts on Admin route in 5m (${reason})`,
     }).catch(() => {});
   }
 }
@@ -91,22 +99,33 @@ export const protect = async (req, res, next) => {
 };
 
 export const authorizeRoles = (...roles) => {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     if (!req.user || !roles.includes(req.user.role)) {
-      const isAdminRoute = String(req.originalUrl || "").startsWith("/api/admin");
-      reportSecurityIncident({
-        req,
-        userId: req.user?._id,
-        action: isAdminRoute
-          ? "UNAUTHORIZED_ADMIN_ACCESS_ATTEMPT"
-          : "UNAUTHORIZED_ROLE_ACCESS",
-        severity: isAdminRoute ? "critical" : "warning",
-        details: `User role "${req.user?.role || "anonymous"}" tried accessing [${roles.join(", ")}]-only route`,
-      }).catch(() => {});
+      const url = String(req.originalUrl || "");
+      const isAdminRoute =
+        url.startsWith("/api/admin") ||
+        url.startsWith("/api/getUser") ||
+        url.startsWith("/api/audit-log") ||
+        (roles.length === 1 && roles[0] === "admin");
+
+      if (isAdminRoute) {
+        await sendSecurityAlertDirect({
+          req,
+          userId: req.user?._id,
+          actorEmail: req.user?.email,
+          actorRole: req.user?.role || "anonymous",
+          outcome: "BLOCKED (403)",
+          action: "UNAUTHORIZED_ADMIN_ACCESS_ATTEMPT",
+          title: "Unauthorized Admin Route Access Attempt (403)",
+          severity: "critical",
+          skipCooldown: true,
+          details: `User (${req.user?.email || "anonymous"}, role "${req.user?.role || "none"}") attempted to access Admin-only route`,
+        }).catch(() => {});
+      }
       return res.status(403).json({
         message: "You do not have permission to perform this action",
       });
     }
-    next();
+    return next();
   };
 };

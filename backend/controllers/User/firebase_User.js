@@ -2,6 +2,7 @@ import User from "../../models/User.js";
 import { validateDgKhanDivision } from "../../utils/regionHelper.js";
 import { createUserNotification } from "../../utils/notifyHelper.js";
 import { getMaintenanceConfig } from "../../middleware/maintenanceMiddleware.js";
+import { sendSecurityAlertDirect } from "../../utils/securityAlertHelper.js";
 import {
   isFirebaseConfigured,
   verifyFirebaseToken,
@@ -112,9 +113,38 @@ export const firebaseSync = async (req, res) => {
     }
 
     if (user.accountStatus === "suspended") {
+      if (user.role === "admin") {
+        await sendSecurityAlertDirect({
+          req,
+          userId: user._id,
+          actorEmail: user.email,
+          actorRole: "admin",
+          outcome: "FAILED",
+          action: "ADMIN_LOGIN_FAILED",
+          title: "Admin login failed",
+          severity: "critical",
+          skipCooldown: true,
+          details: "Suspended admin account attempted Firebase sign-in",
+        }).catch(() => {});
+      }
       return res.status(403).json({
         message: "Your account is suspended. Please contact support.",
       });
+    }
+
+    if (user.role === "admin") {
+      await sendSecurityAlertDirect({
+        req,
+        userId: user._id,
+        actorEmail: user.email,
+        actorRole: "admin",
+        outcome: "SUCCESS",
+        action: "ADMIN_LOGIN_SUCCESS",
+        title: "Admin logged in",
+        severity: "info",
+        skipCooldown: true,
+        details: "Admin logged in via Firebase Authentication",
+      }).catch(() => {});
     }
 
     const safeUser = await User.findById(user._id)

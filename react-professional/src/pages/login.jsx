@@ -62,7 +62,8 @@ export default function Login() {
         } catch (fbError) {
           if (
             fbError.code === "auth/invalid-credential" ||
-            fbError.code === "auth/user-not-found"
+            fbError.code === "auth/user-not-found" ||
+            fbError.code === "auth/wrong-password"
           ) {
             await signOut(auth).catch(() => {});
             const result = await apiRequest("/api/auth/login", {
@@ -73,6 +74,10 @@ export default function Login() {
               saveAuth(result.user, result.token, "local");
             }
           } else {
+            await apiRequest("/api/auth/login-failure-report", {
+              method: "POST",
+              body: { email, code: fbError.code || "firebase_error" },
+            }).catch(() => {});
             throw fbError;
           }
         }
