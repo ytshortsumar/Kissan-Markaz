@@ -8,9 +8,9 @@ import "./info_pages.css";
 
 export default function AboutSupport() {
   usePageSeo({
-    title: "About & Customer Support — Kissan Markaz",
+    title: "About Kissan Markaz & Customer Support — Dera Ghazi Khan",
     description:
-      "Meet Umar Farooq Bhatti and Soban Rasheed from COMSATS University Islamabad, Sahiwal Campus, creators of Kissan Markaz. Contact customer support at onlinemanagerhi@gmail.com or 0332-6497663.",
+      "Kissan Markaz ke creators Umar Farooq Bhatti aur Soban Rasheed (COMSATS Sahiwal) ke baare mein jaanein. Support helpline: onlinemanagerhi@gmail.com ya 0332-6497663.",
     canonicalPath: "/about",
   });
 
@@ -94,7 +94,12 @@ export default function AboutSupport() {
           <div className="about-team-grid">
             <article className="about-member-card">
               <div className="about-member-photo">
-                <img src={umarPhoto} alt="Umar Farooq Bhatti — Founder of Kissan Markaz" />
+                <img
+                  src={umarPhoto}
+                  alt="Umar Farooq Bhatti — Founder of Kissan Markaz"
+                  loading="lazy"
+                  decoding="async"
+                />
               </div>
               <div className="about-member-body">
                 <span className="about-role-badge">Founder &amp; Lead Full-Stack Developer</span>
@@ -123,7 +128,12 @@ export default function AboutSupport() {
 
             <article className="about-member-card">
               <div className="about-member-photo">
-                <img src={sobanPhoto} alt="Soban Rasheed — Project Collaborator at COMSATS Sahiwal" />
+                <img
+                  src={sobanPhoto}
+                  alt="Soban Rasheed — Project Collaborator at COMSATS Sahiwal"
+                  loading="lazy"
+                  decoding="async"
+                />
               </div>
               <div className="about-member-body">
                 <span className="about-role-badge about-role-secondary">

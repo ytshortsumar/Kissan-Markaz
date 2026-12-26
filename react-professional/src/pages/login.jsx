@@ -7,6 +7,7 @@ import {
   isFirebaseClientReady,
 } from "../config/firebase.js";
 import { apiRequest } from "../utils/api.js";
+import { usePageSeo } from "../utils/useSeo.js";
 import "./login.css";
 
 function formatLoginError(error) {
@@ -27,6 +28,13 @@ function formatLoginError(error) {
 }
 
 export default function Login() {
+  usePageSeo({
+    title: "Log In | Kissan Markaz",
+    description: "Log in to your Kissan Markaz farmer, owner, operator, or admin dashboard.",
+    canonicalPath: "/login",
+    noIndex: true,
+  });
+
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);

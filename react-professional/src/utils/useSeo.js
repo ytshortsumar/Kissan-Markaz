@@ -1,42 +1,69 @@
 import { useEffect } from "react";
 
 const SITE_ORIGIN = "https://kissanmarkaz-website.web.app";
+const DEFAULT_SOCIAL_IMAGE = `${SITE_ORIGIN}/logo-512.png`;
+
+function setMetaAttr(selector, attrName, value) {
+  const el = document.querySelector(selector);
+  if (el && value) {
+    el.setAttribute(attrName, value);
+  }
+}
 
 /**
- * Updates document title, meta description, canonical URL, robots directive, and optional JSON-LD.
+ * Optimizes Cloudinary image URLs for card thumbnails without modifying stored files.
+ */
+export function optimizeImageUrl(url, width = 720) {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  if (
+    raw.includes("res.cloudinary.com/") &&
+    raw.includes("/image/upload/") &&
+    !/\/image\/upload\/[^/]*w_\d+/.test(raw)
+  ) {
+    return raw.replace("/image/upload/", `/image/upload/w_${width},c_limit,f_auto,q_auto/`);
+  }
+  return raw;
+}
+
+/**
+ * Updates document title, meta description, Open Graph, Twitter cards,
+ * canonical URL, robots directive, and optional JSON-LD structured data.
  */
 export function usePageSeo({
   title,
   description,
   canonicalPath = "/",
+  image = "",
   noIndex = false,
   structuredData = null,
 }) {
   useEffect(() => {
+    const canonicalUrl = `${SITE_ORIGIN}${canonicalPath.startsWith("/") ? canonicalPath : `/${canonicalPath}`}`;
+    const socialImage = image || DEFAULT_SOCIAL_IMAGE;
+
     if (title) {
       document.title = title;
-      const ogTitle = document.querySelector('meta[property="og:title"]');
-      if (ogTitle) ogTitle.setAttribute("content", title);
+      setMetaAttr('meta[property="og:title"]', "content", title);
+      setMetaAttr('meta[name="twitter:title"]', "content", title);
     }
 
     if (description) {
-      const descMeta = document.querySelector('meta[name="description"]');
-      if (descMeta) descMeta.setAttribute("content", description);
-      const ogDesc = document.querySelector('meta[property="og:description"]');
-      if (ogDesc) ogDesc.setAttribute("content", description);
+      setMetaAttr('meta[name="description"]', "content", description);
+      setMetaAttr('meta[property="og:description"]', "content", description);
+      setMetaAttr('meta[name="twitter:description"]', "content", description);
     }
 
-    const robotsMeta = document.querySelector('meta[name="robots"]');
-    if (robotsMeta) {
-      robotsMeta.setAttribute(
-        "content",
-        noIndex ? "noindex, nofollow" : "index, follow",
-      );
-    }
+    setMetaAttr('meta[property="og:url"]', "content", canonicalUrl);
+    setMetaAttr('meta[property="og:image"]', "content", socialImage);
+    setMetaAttr('meta[name="twitter:image"]', "content", socialImage);
+    setMetaAttr('link[rel="canonical"]', "href", canonicalUrl);
 
-    const canonicalUrl = `${SITE_ORIGIN}${canonicalPath.startsWith("/") ? canonicalPath : `/${canonicalPath}`}`;
-    const canonicalLink = document.querySelector('link[rel="canonical"]');
-    if (canonicalLink) canonicalLink.setAttribute("href", canonicalUrl);
+    setMetaAttr(
+      'meta[name="robots"]',
+      "content",
+      noIndex ? "noindex, nofollow" : "index, follow",
+    );
 
     const scriptId = "km-dynamic-jsonld";
     let scriptEl = document.getElementById(scriptId);
@@ -56,5 +83,5 @@ export function usePageSeo({
       const stale = document.getElementById(scriptId);
       if (stale) stale.remove();
     };
-  }, [title, description, canonicalPath, noIndex, structuredData]);
+  }, [title, description, canonicalPath, image, noIndex, structuredData]);
 }

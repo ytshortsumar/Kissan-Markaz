@@ -21,17 +21,21 @@ export default function Footer() {
           </div>
 
           <div className="km-footer-col">
-            <h4>Marketplace</h4>
-            <nav aria-label="Marketplace links">
+            <h4>Marketplace &amp; Cities</h4>
+            <nav aria-label="Marketplace and city links">
               <Link to="/equipment">Browse Machinery</Link>
               <Link to="/operators">Browse Operators</Link>
-              <Link to="/how-it-works">How It Works</Link>
+              <Link to="/city/dera-ghazi-khan">Dera Ghazi Khan</Link>
+              <Link to="/city/muzaffargarh">Muzaffargarh</Link>
+              <Link to="/city/kot-addu">Kot Addu</Link>
+              <Link to="/city/layyah">Layyah</Link>
             </nav>
           </div>
 
           <div className="km-footer-col">
             <h4>Platform</h4>
             <nav aria-label="Platform links">
+              <Link to="/how-it-works">How It Works</Link>
               <Link to="/about">About &amp; Support</Link>
               <Link to="/login">Log in</Link>
               <Link to="/signup">Create Account</Link>

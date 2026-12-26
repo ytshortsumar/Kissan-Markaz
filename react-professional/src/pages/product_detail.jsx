@@ -11,7 +11,7 @@ import {
   formatDate,
   formatPKR,
 } from "../utils/api.js";
-import { usePageSeo } from "../utils/useSeo.js";
+import { optimizeImageUrl, usePageSeo } from "../utils/useSeo.js";
 import "./product_detail.css";
 
 export default function ProductDetails() {
@@ -58,6 +58,7 @@ export default function ProductDetails() {
       ? `Book ${equipment.name} (${equipment.equipmentCode || ""}) in ${equipment.location}. ${primaryRate ? `Starting from PKR ${primaryRate}.` : ""} Verified owner on Kissan Markaz.`
       : "View agricultural machinery specifications, rates, availability, and farmer reviews on Kissan Markaz.",
     canonicalPath: `/equipment/${id}`,
+    image: equipment?.images?.[0] ? optimizeImageUrl(equipment.images[0], 1000) : "",
     structuredData: equipment
       ? {
           "@context": "https://schema.org",
@@ -293,8 +294,12 @@ export default function ProductDetails() {
                 <div className="pd-image-box">
                   {equipment.images?.[activePhotoIndex] || equipment.images?.[0] ? (
                     <img
-                      src={equipment.images[activePhotoIndex] || equipment.images[0]}
-                      alt={equipment.name}
+                      src={optimizeImageUrl(
+                        equipment.images[activePhotoIndex] || equipment.images[0],
+                        960,
+                      )}
+                      alt={`${CATEGORY_LABELS[equipment.category] || "Farm machinery"} — ${equipment.name} in ${equipment.district || equipment.location}`}
+                      decoding="async"
                     />
                   ) : (
                     <div className="pd-image-placeholder">
@@ -312,7 +317,12 @@ export default function ProductDetails() {
                         className={activePhotoIndex === idx ? "is-active" : ""}
                         onClick={() => setActivePhotoIndex(idx)}
                       >
-                        <img src={imgUrl} alt={`${equipment.name} ${idx + 1}`} />
+                        <img
+                          src={optimizeImageUrl(imgUrl, 240)}
+                          alt={`${CATEGORY_LABELS[equipment.category] || "Machinery"} ${equipment.name} photo ${idx + 1} in ${equipment.district || equipment.location}`}
+                          loading="lazy"
+                          decoding="async"
+                        />
                       </button>
                     ))}
                   </div>
@@ -808,7 +818,12 @@ export default function ProductDetails() {
                                           target="_blank"
                                           rel="noreferrer"
                                         >
-                                          <img src={url} alt={`Operator ${idx + 1}`} />
+                                          <img
+                                            src={optimizeImageUrl(url, 240)}
+                                            alt={`Operator ${matchedSrv.machineryType || "machinery"} work ${idx + 1}`}
+                                            loading="lazy"
+                                            decoding="async"
+                                          />
                                         </a>
                                       ))}
                                     </div>

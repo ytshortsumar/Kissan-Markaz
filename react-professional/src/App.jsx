@@ -1,19 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { createBrowserRouter, Link, Outlet, RouterProvider, useLocation } from "react-router";
 import AuthProvider from "./context/AuthContext.jsx";
 import { useAuth } from "./context/useAuth.js";
 import MaintenancePage from "./components/MaintenancePage.jsx";
 import { apiRequest } from "./utils/api.js";
 import Home from "./pages/home.jsx";
-import Login from "./pages/login.jsx";
-import Signup from "./pages/signup.jsx";
-import ForgotPassword from "./pages/forgot_password.jsx";
-import EquipmentList from "./pages/equipment_list.jsx";
-import OperatorsList from "./pages/operators_list.jsx";
-import ProductDetails from "./pages/product_detail.jsx";
-import HowItWorks from "./pages/how_it_works.jsx";
-import AboutSupport from "./pages/about_support.jsx";
-import Dashboard from "./pages/dashboard.jsx";
+
+const Login = lazy(() => import("./pages/login.jsx"));
+const Signup = lazy(() => import("./pages/signup.jsx"));
+const ForgotPassword = lazy(() => import("./pages/forgot_password.jsx"));
+const EquipmentList = lazy(() => import("./pages/equipment_list.jsx"));
+const OperatorsList = lazy(() => import("./pages/operators_list.jsx"));
+const CityPage = lazy(() => import("./pages/city_page.jsx"));
+const ProductDetails = lazy(() => import("./pages/product_detail.jsx"));
+const HowItWorks = lazy(() => import("./pages/how_it_works.jsx"));
+const AboutSupport = lazy(() => import("./pages/about_support.jsx"));
+const Dashboard = lazy(() => import("./pages/dashboard.jsx"));
 
 const DEFAULT_MAINT_TITLE = "Kissan Markaz is Under Scheduled Maintenance";
 const DEFAULT_MAINT_MESSAGE =
@@ -158,7 +160,20 @@ function MaintenanceLayout() {
     );
   }
 
-  return <Outlet />;
+  return (
+    <Suspense
+      fallback={
+        <main className="km-maint-boot" aria-busy="true">
+          <div className="km-maint-boot-inner">
+            <span className="km-maint-boot-dot" />
+            <span>Loading page...</span>
+          </div>
+        </main>
+      }
+    >
+      <Outlet />
+    </Suspense>
+  );
 }
 
 const router = createBrowserRouter([
@@ -171,6 +186,7 @@ const router = createBrowserRouter([
       { path: "/forgot-password", element: <ForgotPassword /> },
       { path: "/equipment", element: <EquipmentList /> },
       { path: "/operators", element: <OperatorsList /> },
+      { path: "/city/:slug", element: <CityPage /> },
       { path: "/equipment/:id", element: <ProductDetails /> },
       { path: "/product/:id", element: <ProductDetails /> },
       { path: "/how-it-works", element: <HowItWorks /> },

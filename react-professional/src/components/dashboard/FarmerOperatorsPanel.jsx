@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import SubmittedBanner from "../SubmittedBanner.jsx";
 import { useAuth } from "../../context/useAuth.js";
+import { optimizeImageUrl } from "../../utils/useSeo.js";
 import {
   apiRequest,
   CATEGORY_LABELS,
@@ -260,9 +261,11 @@ export default function FarmerOperatorsPanel({ onBookingCreated }) {
                   <div className="db-fleet-title">
                     {op.user?.profilePhoto && (
                       <img
-                        src={op.user.profilePhoto}
-                        alt={op.user?.name || "Operator"}
+                        src={optimizeImageUrl(op.user.profilePhoto, 200)}
+                        alt={`${op.user?.name || "Operator"} in ${op.serviceArea || "Dera Ghazi Khan"}`}
                         className="eq-fleet-thumb"
+                        loading="lazy"
+                        decoding="async"
                       />
                     )}
                     <div>
@@ -346,8 +349,10 @@ export default function FarmerOperatorsPanel({ onBookingCreated }) {
                                   rel="noreferrer"
                                 >
                                   <img
-                                    src={imgUrl}
-                                    alt={`${srvLabel} work ${idx + 1}`}
+                                    src={optimizeImageUrl(imgUrl, 400)}
+                                    alt={`${srvLabel} machine service photo ${idx + 1} in ${op.serviceArea || "DG Khan Division"}`}
+                                    loading="lazy"
+                                    decoding="async"
                                   />
                                 </a>
                               ))}

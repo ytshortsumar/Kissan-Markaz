@@ -10,8 +10,9 @@ import {
   PAKISTAN_PROVINCES,
   findDistrictCoords,
 } from "../data/pakistanLocations.js";
+import { CITY_PAGES } from "../data/citySeoData.js";
 import { apiRequest, CATEGORY_LABELS, formatPKR } from "../utils/api.js";
-import { usePageSeo } from "../utils/useSeo.js";
+import { optimizeImageUrl, usePageSeo } from "../utils/useSeo.js";
 import "./equipment_list.css";
 
 export default function EquipmentList() {
@@ -43,11 +44,27 @@ export default function EquipmentList() {
     (user?.favorites || []).map((fav) => (typeof fav === "string" ? fav : fav._id)),
   );
 
+  const equipmentListSchema =
+    items.length > 0
+      ? {
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          name: "Verified Agricultural Machinery in Dera Ghazi Khan Division",
+          itemListElement: items.map((item, idx) => ({
+            "@type": "ListItem",
+            position: idx + 1,
+            name: item.name,
+            url: `https://kissanmarkaz-website.web.app/equipment/${item._id}`,
+          })),
+        }
+      : null;
+
   usePageSeo({
-    title: "Browse Farm Machinery in Dera Ghazi Khan Division | Kissan Markaz",
+    title: "Tractor, Harvester & Machinery Rent — DG Khan Division | Kissan Markaz",
     description:
-      "Search verified tractors, harvesters, seed drills, sprayers, and water pumps across Dera Ghazi Khan, Taunsa, Muzaffargarh, Kot Addu, Layyah, and Rajanpur.",
+      "Search verified tractor kiraya, harvester rent, seed drills, sprayers, and water pumps across Dera Ghazi Khan, Muzaffargarh, Kot Addu, Layyah, Taunsa, and Rajanpur.",
     canonicalPath: "/equipment",
+    structuredData: equipmentListSchema,
   });
 
   useEffect(() => {
@@ -230,6 +247,15 @@ export default function EquipmentList() {
             </div>
           </div>
         </header>
+
+        <nav className="eq-city-links" aria-label="City machinery pages">
+          <span className="eq-city-label">City Pages:</span>
+          {CITY_PAGES.map((c) => (
+            <Link key={c.slug} to={`/city/${c.slug}`} className="eq-city-pill">
+              {c.district}
+            </Link>
+          ))}
+        </nav>
 
         <form className="eq-filters" onSubmit={handleFilterSubmit}>
           <div className="eq-filter-field">
@@ -427,7 +453,7 @@ export default function EquipmentList() {
           </div>
         ) : (
           <div className="eq-grid">
-            {items.map((item) => {
+            {items.map((item, idx) => {
               const isFav = favoriteIds.has(item._id);
               return (
                 <article key={item._id} className="eq-card">
@@ -438,7 +464,12 @@ export default function EquipmentList() {
                       </span>
                     )}
                     {item.images?.[0] ? (
-                      <img src={item.images[0]} alt={item.name} />
+                      <img
+                        src={optimizeImageUrl(item.images[0], 720)}
+                        alt={`${CATEGORY_LABELS[item.category] || "Farm machinery"} — ${item.name} in ${item.district || item.location}`}
+                        loading={idx < 3 ? "eager" : "lazy"}
+                        decoding="async"
+                      />
                     ) : (
                       <div className="eq-card-placeholder">
                         {CATEGORY_LABELS[item.category] || "Machinery"}

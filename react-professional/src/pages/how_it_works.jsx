@@ -40,9 +40,9 @@ const faqs = [
 
 export default function HowItWorks() {
   usePageSeo({
-    title: "How Kissan Markaz Works — 1% Fee & Verified Machinery Rentals",
+    title: "How Kissan Markaz Works — Tractor Kiraya & 1% Fee Guide",
     description:
-      "Learn how farmers book verified tractors and harvesters in Dera Ghazi Khan Division with transparent pricing, 1% fee, and digital or cash verification.",
+      "Seekhein ke Kissan Markaz par verified tractor kiraya, harvester rent aur operators 1% transparent fee aur double-booking protection ke saath kaise book hote hain.",
     canonicalPath: "/how-it-works",
     structuredData: {
       "@context": "https://schema.org",

@@ -14,6 +14,7 @@ import {
 } from "../config/firebase.js";
 import { INITIAL_LAUNCH_AREA } from "../data/pakistanLocations.js";
 import { apiRequest } from "../utils/api.js";
+import { usePageSeo } from "../utils/useSeo.js";
 import "./signup.css";
 
 function formatSignupError(error) {
@@ -33,6 +34,13 @@ function formatSignupError(error) {
 }
 
 export default function Signup() {
+  usePageSeo({
+    title: "Create Account | Kissan Markaz",
+    description: "Register as a farmer, machinery owner, or skilled operator on Kissan Markaz.",
+    canonicalPath: "/signup",
+    noIndex: true,
+  });
+
   const location = useLocation();
   const navigate = useNavigate();
   const { saveAuth, logout } = useAuth();

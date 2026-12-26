@@ -87,6 +87,38 @@
   font-weight: 700;
 }
 
+.eq-city-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.eq-city-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #46544b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.eq-city-pill {
+  padding: 5px 12px;
+  border: 1px solid #d5e1d8;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #183c28;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.eq-city-pill:hover {
+  border-color: #247a46;
+  background: #eef8f1;
+}
+
 .eq-filters {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -331,7 +363,8 @@
   color: #43574a;
 }
 
-.eq-card-body h2 {
+.eq-card-body h2,
+.eq-card-body h3 {
   margin: 0 0 6px;
   color: #183c28;
   font-size: 18px;

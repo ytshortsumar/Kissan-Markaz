@@ -9,9 +9,9 @@ export default function OperatorsList() {
   const navigate = useNavigate();
 
   usePageSeo({
-    title: "Browse Verified Operators in Dera Ghazi Khan Division | Kissan Markaz",
+    title: "Tractor aur Harvester Operators Kiraya par — DG Khan Division | Kissan Markaz",
     description:
-      "Hire CNIC-verified tractor, harvester, sprayer, and seeder operators separately in Dera Ghazi Khan Division.",
+      "Dera Ghazi Khan, Muzaffargarh, Kot Addu aur Layyah mein CNIC-verified skilled tractor aur harvester operators alag se ya machine ke saath book karein.",
     canonicalPath: "/operators",
   });
 

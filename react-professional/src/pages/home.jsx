@@ -8,8 +8,9 @@ import {
   DG_KHAN_DIVISION_DISTRICTS,
   INITIAL_LAUNCH_AREA,
 } from "../data/pakistanLocations.js";
+import { CITY_SLUG_BY_DISTRICT } from "../data/citySeoData.js";
 import { apiRequest, CATEGORY_LABELS, formatPKR } from "../utils/api.js";
-import { usePageSeo } from "../utils/useSeo.js";
+import { optimizeImageUrl, usePageSeo } from "../utils/useSeo.js";
 import "./home.css";
 
 function formatCleanTehsils(tehsils = []) {
@@ -32,10 +33,12 @@ export default function Home() {
   const [loadingFeatured, setLoadingFeatured] = useState(true);
 
   usePageSeo({
-    title: "Kissan Markaz — Farm Machinery & Operators in Dera Ghazi Khan Division",
+    title: "Tractor aur Farm Machinery Kiraya par — Dera Ghazi Khan | Kissan Markaz",
     description:
-      "Rent verified tractors, combine harvesters, seed drills, sprayers, and skilled operators across Dera Ghazi Khan, Taunsa, Muzaffargarh, Kot Addu, Layyah, and Rajanpur.",
+      "Dera Ghazi Khan, Muzaffargarh, Kot Addu, Layyah, Taunsa aur Rajanpur mein verified tractor kiraya, harvester rent aur operators book karein Kissan Markaz par.",
     canonicalPath: "/",
+    image:
+      "https://images.unsplash.com/photo-1527847263472-aa5338d178b8?auto=format&fit=crop&w=900&fm=webp&q=75",
   });
 
   useEffect(() => {
@@ -144,8 +147,12 @@ export default function Home() {
           <figure className="home-hero-figure">
             <div className="home-hero-image">
               <img
-                src="https://images.unsplash.com/photo-1527847263472-aa5338d178b8?auto=format&fit=crop&w=1400&q=85"
-                alt="Agricultural tractor working on farmland at golden hour in Punjab"
+                src="https://images.unsplash.com/photo-1527847263472-aa5338d178b8?auto=format&fit=crop&w=900&fm=webp&q=75"
+                alt="Tractor and combine harvester machinery on farmland in Dera Ghazi Khan Division"
+                width="900"
+                height="619"
+                fetchPriority="high"
+                decoding="async"
               />
             </div>
             <figcaption className="home-hero-caption">
@@ -246,7 +253,12 @@ export default function Home() {
                         </span>
                       )}
                       {item.images?.[0] ? (
-                        <img src={item.images[0]} alt={item.name} />
+                        <img
+                          src={optimizeImageUrl(item.images[0], 720)}
+                          alt={`${CATEGORY_LABELS[item.category] || "Farm machinery"} ${item.name} in ${item.district || item.location}`}
+                          loading="lazy"
+                          decoding="async"
+                        />
                       ) : (
                         <div className="home-featured-placeholder">
                           {CATEGORY_LABELS[item.category] || "Machinery"}
@@ -341,8 +353,10 @@ export default function Home() {
                       <div className="home-featured-img-wrap">
                         {coverImg ? (
                           <img
-                            src={coverImg}
-                            alt={op.user?.name || "Verified Operator"}
+                            src={optimizeImageUrl(coverImg, 640)}
+                            alt={`${op.user?.name || "Verified Operator"} — ${typeNames[0] || "Machinery Operator"} in ${op.serviceArea || op.user?.district || "Dera Ghazi Khan"}`}
+                            loading="lazy"
+                            decoding="async"
                           />
                         ) : (
                           <div className="home-featured-placeholder">
@@ -393,20 +407,22 @@ export default function Home() {
             </span>
           </div>
           <div className="home-division-grid">
-            {DG_KHAN_DIVISION_DISTRICTS.map((dist) => (
-              <Link
-                key={dist.name}
-                to={`/equipment?district=${encodeURIComponent(dist.name)}`}
-                className="home-division-item"
-              >
-                <div className="home-division-top">
-                  <strong>{dist.name}</strong>
-                  <span className="home-live-pill">Active</span>
-                </div>
-                <p>{formatCleanTehsils(dist.tehsils)}</p>
-                <span className="home-division-cta">Browse listings &rarr;</span>
-              </Link>
-            ))}
+            {DG_KHAN_DIVISION_DISTRICTS.map((dist) => {
+              const citySlug = CITY_SLUG_BY_DISTRICT[dist.name];
+              const targetUrl = citySlug
+                ? `/city/${citySlug}`
+                : `/equipment?district=${encodeURIComponent(dist.name)}`;
+              return (
+                <Link key={dist.name} to={targetUrl} className="home-division-item">
+                  <div className="home-division-top">
+                    <strong>{dist.name}</strong>
+                    <span className="home-live-pill">Active</span>
+                  </div>
+                  <p>{formatCleanTehsils(dist.tehsils)}</p>
+                  <span className="home-division-cta">Browse listings &rarr;</span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       </main>

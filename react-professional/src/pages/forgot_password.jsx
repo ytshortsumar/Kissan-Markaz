@@ -5,9 +5,17 @@ import {
   getFirebaseAuth,
   isFirebaseClientReady,
 } from "../config/firebase.js";
+import { usePageSeo } from "../utils/useSeo.js";
 import "./login.css";
 
 export default function ForgotPassword() {
+  usePageSeo({
+    title: "Reset Password | Kissan Markaz",
+    description: "Reset your Kissan Markaz account password.",
+    canonicalPath: "/forgot-password",
+    noIndex: true,
+  });
+
   const [email, setEmail] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
