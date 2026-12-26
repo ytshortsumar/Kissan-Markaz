@@ -188,6 +188,7 @@ export const getEquipment = async (req, res) => {
 
     const total = await Equipment.countDocuments(filter);
     const rawEquipment = await Equipment.find(filter)
+      .select("-ownershipDocument")
       .populate("owner", "name isVerified userCode")
       .skip(skip)
       .limit(limit)
@@ -237,10 +238,12 @@ export const getEquipmentById = async (req, res) => {
       });
     }
 
-    const equipment = await Equipment.findById(req.params.id).populate(
-      "owner",
-      "userCode name province district tehsil isVerified ownerBusinessDetails.businessName",
-    );
+    const equipment = await Equipment.findById(req.params.id)
+      .select("-ownershipDocument")
+      .populate(
+        "owner",
+        "userCode name province district tehsil isVerified ownerBusinessDetails.businessName",
+      );
 
     if (!equipment) {
       return res.status(404).json({

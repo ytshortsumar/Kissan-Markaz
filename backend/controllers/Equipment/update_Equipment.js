@@ -83,8 +83,11 @@ export const updateEquipment = async (req, res) => {
   } catch (error) {
     console.error("Update equipment error:", error);
 
-    return res.status(400).json({
-      message: error.message || "Unable to update equipment",
+    return res.status(error.name === "ValidationError" ? 400 : 500).json({
+      message:
+        error.name === "ValidationError"
+          ? "Please check your equipment details and try again"
+          : "Unable to update equipment",
     });
   }
 };

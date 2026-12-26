@@ -144,6 +144,13 @@ const userSchema = mongoose.Schema(
       type: String,
       trim: true,
     },
+    failedLoginAttempts: {
+      type: Number,
+      default: 0,
+    },
+    lockUntil: {
+      type: Date,
+    },
   },
   {
     timestamps: true,

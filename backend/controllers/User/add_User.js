@@ -71,7 +71,7 @@ export const signupUser = async (req, res) => {
     const token = jwt.sign(
       { id: userCreated._id, role: userCreated.role },
       process.env.JWT_SECRET_KEY,
-      { expiresIn: "7d" },
+      { expiresIn: "12h" },
     );
 
     await createUserNotification({

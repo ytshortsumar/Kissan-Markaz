@@ -79,7 +79,19 @@ app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 app.use(sanitizeAndDetectAttacks);
 app.use("/api", globalApiLimiter);
 app.use(maintenanceGuard);
-app.use("/uploads", express.static(UPLOADS_DIR));
+app.use(
+  "/uploads",
+  express.static(UPLOADS_DIR, {
+    dotfiles: "deny",
+    setHeaders(res, filePath) {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+      if (String(filePath).toLowerCase().endsWith(".pdf")) {
+        res.setHeader("Content-Disposition", "attachment");
+      }
+    },
+  }),
+);
 
 app.use("/api/auth", authRoute);
 app.use("/api/getUser", userRoute);
@@ -115,11 +127,31 @@ app.get("/api/health", async (req, res) => {
   });
 });
 
-// Centralized error handler (handles Multer upload errors & unexpected issues)
+// Centralized error handler (sanitized — never leaks internal DB or stack traces)
 app.use((err, _req, res, _next) => {
   console.error("Server error:", err.message);
-  return res.status(400).json({
-    message: err.message || "Unexpected server error",
+
+  if (err.message === "CORS origin not allowed") {
+    return res.status(403).json({ message: "CORS origin not allowed" });
+  }
+  if (err.name === "MulterError") {
+    return res.status(400).json({ message: err.message });
+  }
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({ message: "Invalid JSON payload" });
+  }
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({ message: "Request payload too large" });
+  }
+  if (err.name === "CastError") {
+    return res.status(400).json({ message: "Invalid resource identifier" });
+  }
+  if (err.name === "ValidationError") {
+    return res.status(400).json({ message: "Submitted data failed validation" });
+  }
+
+  return res.status(err.statusCode || 500).json({
+    message: "Something went wrong. Please contact support.",
   });
 });
 

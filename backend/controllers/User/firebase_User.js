@@ -86,7 +86,7 @@ export const firebaseSync = async (req, res) => {
         emailSubject: `Welcome to Kissan Markaz (${user.userCode || user.role})`,
       }).catch(() => {});
     } else if (isSignup) {
-      if (user.firebaseUid && user.firebaseUid !== decoded.uid) {
+      if (user.firebaseUid) {
         return res.status(409).json({
           message: "An account with this email already exists. Please log in.",
         });

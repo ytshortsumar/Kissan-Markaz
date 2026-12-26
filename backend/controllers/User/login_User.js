@@ -55,6 +55,16 @@ export const LoginUser = async (req, res) => {
       });
     }
 
+    if (userExist.lockUntil && new Date(userExist.lockUntil).getTime() > Date.now()) {
+      const minsLeft = Math.max(
+        1,
+        Math.ceil((new Date(userExist.lockUntil).getTime() - Date.now()) / 60000),
+      );
+      return res.status(423).json({
+        message: `Account temporarily locked due to multiple failed login attempts. Try again in ${minsLeft} minute(s).`,
+      });
+    }
+
     const maintenance = await getMaintenanceConfig();
     if (maintenance.maintenanceMode && userExist.role !== "admin") {
       return res.status(503).json({
@@ -72,16 +82,39 @@ export const LoginUser = async (req, res) => {
 
     const isMatch = await bcrypt.compare(password, userExist.password);
     if (!isMatch) {
+      const nextAttempts = (userExist.failedLoginAttempts || 0) + 1;
+      const updatePayload = { failedLoginAttempts: nextAttempts };
+      if (nextAttempts >= 5) {
+        updatePayload.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
+        reportSecurityIncident({
+          req,
+          userId: userExist._id,
+          action: "ACCOUNT_LOCKOUT_TRIGGERED",
+          severity: "critical",
+          details: `Account "${email}" locked for 15m after ${nextAttempts} wrong password attempts`,
+        }).catch(() => {});
+      }
+      await User.findByIdAndUpdate(userExist._id, updatePayload).catch(() => {});
       recordFailedLogin(req, email);
-      return res.status(400).json({
-        message: "Invalid Credentials",
+      return res.status(nextAttempts >= 5 ? 423 : 400).json({
+        message:
+          nextAttempts >= 5
+            ? "Too many wrong password attempts. Account locked for 15 minutes."
+            : "Invalid Credentials",
       });
+    }
+
+    if (userExist.failedLoginAttempts > 0 || userExist.lockUntil) {
+      await User.findByIdAndUpdate(userExist._id, {
+        failedLoginAttempts: 0,
+        $unset: { lockUntil: 1 },
+      }).catch(() => {});
     }
 
     const token = jwt.sign(
       { id: userExist._id, role: userExist.role },
       process.env.JWT_SECRET_KEY,
-      { expiresIn: "7d" },
+      { expiresIn: "12h" },
     );
 
     return res.status(200).json({
