@@ -1,22 +1,24 @@
 # Kissan Markaz — Agricultural Machinery & Skilled Operator Rental Marketplace
 
-[![Live App](https://img.shields.io/badge/Live%20Website-Firebase%20Hosting-27834B?style=flat-square)](https://kissanmarkaz-website.web.app)
+[![Live Website](https://img.shields.io/badge/Live%20Website-Firebase%20Hosting-27834B?style=flat-square)](https://kissanmarkaz-website.web.app)
 [![Backend API](https://img.shields.io/badge/API-Render%20Express%205-132A1D?style=flat-square)](https://kissan-markaz-api.onrender.com/api/health)
-[![Region](https://img.shields.io/badge/Active%20Region-Dera%20Ghazi%20Khan%20Division-F6C84C?style=flat-square)](https://kissanmarkaz-website.web.app/equipment)
+[![Active Region](https://img.shields.io/badge/Active%20Region-Dera%20Ghazi%20Khan%20Division-F6C84C?style=flat-square)](https://kissanmarkaz-website.web.app/equipment)
+[![Vulnerabilities](https://img.shields.io/badge/npm%20audit-0%20vulnerabilities-1F6D3D?style=flat-square)](https://kissan-markaz-api.onrender.com/api/health)
 
-**Kissan Markaz** is a full-stack agricultural mechanization marketplace designed and engineered to solve a real regional challenge in **Dera Ghazi Khan Division, Punjab, Pakistan**: helping farmers quickly locate **CNIC-verified farm machinery** (tractors, combine harvesters, seed drills, sprayers, water pumps) and **verified skilled operators** with transparent per-hour, per-day, or per-acre pricing, live GPS discovery, double-booking protection, and only a **1% platform fee**.
+**Kissan Markaz** is a production-ready, full-stack agricultural mechanization marketplace designed and engineered to solve a real regional problem in **Dera Ghazi Khan Division, Punjab, Pakistan**: enabling farmers to quickly find and book **CNIC-verified farm machinery** (tractors, combine harvesters, seed drills, sprayers, water pumps) and **verified skilled operators** with transparent hourly, daily, or per-acre pricing, live GPS discovery, double-booking protection, and a **1% platform fee**.
 
 ---
 
 ## Why Kissan Markaz Was Built
 
-During peak sowing and harvesting windows across South Punjab (Dera Ghazi Khan, Kot Chutta, Taunsa, Muzaffargarh, Kot Addu, Layyah, and Rajanpur), farmers often lose critical crop days searching for trustworthy machinery owners or skilled drivers—frequently relying on unverified middlemen with unclear pricing and no schedule guarantee.
+During peak sowing and harvesting seasons across South Punjab (**Dera Ghazi Khan, Kot Chutta, Taunsa, Muzaffargarh, Kot Addu, Layyah, and Rajanpur**), farmers frequently lose crucial crop days searching for reliable machinery or drivers through unverified middlemen without clear pricing or schedule guarantees.
 
-**Kissan Markaz** solves this directly by separating and verifying every participant:
-- **Rent Machinery Only** (*"I don't need an operator"*) or **Add a Skilled Operator** when booking equipment.
-- **Hire Operators Separately** (`/operators`) for farmers who already own machinery and only need a verified operator.
-- **Highlighted "Operator Included" Offers** for machines whose owner provides a mandatory included driver at zero extra fee.
-- **Split Payment Accounting** when a farmer books a machine from an Owner and hires a separate Operator in the same booking—each party receives and verifies their exact payment share separately.
+**Kissan Markaz** removes guesswork through verified accounts and flexible hiring:
+- **Rent Machinery Only** (*"I don't need an operator"*) or **Add a Verified Operator** directly on the booking panel.
+- **Hire Operators Separately** (`/operators`) for farmers who already have a machine and only need an experienced operator.
+- **Highlighted "Operator Included" Offers** for machines where the owner bundles a mandatory driver at no extra charge.
+- **Split Payment Accounting** when renting a machine from an Owner and hiring a separate Operator together—each party receives and verifies their exact payout share independently.
+- **Mobile-First Responsive UI** tested across compact mobile viewports (`320px+`), tablets, and desktops with zero horizontal overflow.
 
 ---
 
@@ -24,13 +26,13 @@ During peak sowing and harvesting windows across South Punjab (Dera Ghazi Khan, 
 
 | Layer | Technologies Used |
 | :--- | :--- |
-| **Frontend** | React 19 (`react`, `react-dom`), Vite 8, React Router 8, Tailwind CSS v4, Leaflet (`leaflet`) for live GPS & interactive maps |
+| **Frontend** | React 19 (`react`, `react-dom`), Vite 8, React Router 8, Tailwind CSS v4, Leaflet (`leaflet`) live GPS & interactive maps |
 | **Backend API** | Node.js (ESM), Express 5 (`express`), Mongoose 9 (`mongoose`), Multer (`multer`) |
-| **Authentication & Security** | Firebase Authentication (`firebase` Web SDK + `firebase-admin` SDK), Role-based authorization middleware, JSON Web Token fallback (`jsonwebtoken`), `bcryptjs` |
-| **Database** | MongoDB Atlas (13 structured Mongoose collections + GeoJSON `2dsphere` spatial indexing + ACID transactions) |
-| **Media & Document Cloud** | Cloudinary (`cloudinary` v2 SDK) with Multer memory upload & local `/uploads` dev fallback |
-| **Email & Alert Delivery** | HTTPS Webhook Bridge (Google Apps Script / Brevo / Resend port `443`) + Nodemailer SMTP (`nodemailer`) fallback |
-| **Deployment & Monitoring** | Frontend on **Firebase Hosting**, Backend on **Render**, Health check `/api/health` monitored via UptimeRobot |
+| **Auth & Security** | Firebase Authentication (`firebase` Web SDK + `firebase-admin` SDK), server-side `authorizeRoles`, 12-hour signed JWT fallback (`jsonwebtoken`), `bcryptjs`, per-account 15-minute lockout, NoSQL/XSS/scanner middleware, binary magic-bytes file verification |
+| **Database** | MongoDB Atlas (14 Mongoose collections, GeoJSON `2dsphere` spatial index, ACID transactions via `runInTransaction`) |
+| **Cloud Media Storage** | Cloudinary (`cloudinary` v2 SDK) with memory-buffer magic-byte checks & sandboxed local fallback |
+| **Email & Intrusion Alerts** | HTTPS port-`443` Webhook Bridge (`onlinemanagerhi@gmail.com`) + Brevo/Resend/Nodemailer SMTP adapters |
+| **Deployment & Uptime** | **Firebase Hosting** (frontend + Google Search multi-size PNG/ICO/SVG favicons + `site.webmanifest`), **Render** (auto-deploying backend API), UptimeRobot health monitoring (`/api/health`) |
 
 ---
 
@@ -40,56 +42,66 @@ During peak sowing and harvesting windows across South Punjab (Dera Ghazi Khan, 
 flowchart LR
     User["Farmer / Owner / Operator / Admin Browser"] -->|"HTTPS Static App"| FH["Firebase Hosting (React + Vite)"]
     FH -->|"Auth Sign-In / Password Reset"| FA["Firebase Authentication"]
-    FH -->|"REST API + Firebase ID Token"| API["Render Express 5 API (server.js)"]
+    FH -->|"REST API + Bearer Token"| API["Render Express 5 API (server.js)"]
+    API -->|"Security Headers + Sanitizer + Rate Limit"| SEC["Security & Intrusion Alert Layer"]
     API -->|"Verify ID Token & Sync Deletes"| FAdmin["Firebase Admin SDK"]
-    API -->|"Upload Photos & KYC Docs (<=5MB)"| CLD["Cloudinary CDN"]
-    API -->|"HTTPS Port 443 POST"| MAIL["Google Apps Script / Brevo Webhook (onlinemanagerhi@gmail.com)"]
-    API -->|"Mongoose ODM + ACID Sessions"| MDB[("MongoDB Atlas (13 Collections)")]
+    API -->|"Magic-Bytes Check + Upload (<=5MB)"| CLD["Cloudinary CDN"]
+    API -->|"HTTPS Port 443 Alert Bridge"| MAIL["Alert & Notification Email (onlinemanagerhi@gmail.com)"]
+    API -->|"Mongoose ODM + ACID Transactions"| MDB[("MongoDB Atlas")]
 ```
 
 ---
 
 ## Where All Data Is Stored (Complete Storage Map)
 
-Understanding exactly where every piece of information lives:
-
 | Data Category | Storage System | What Is Stored There |
 | :--- | :--- | :--- |
-| **Accounts & Login Credentials** | **Firebase Authentication** | Email/password login hashes, password reset flows, Firebase `uid`. Synced with MongoDB Admin delete (`FIREBASE_SERVICE_ACCOUNT_JSON`). |
-| **Users & KYC Profiles** | **MongoDB Atlas (`users`)** | Assigned IDs (`FRM-`, `OWN-`, `OPR-`, `ADM-`), role, `firebaseUid`, phone, WhatsApp, district/tehsil, live GeoJSON coordinates, CNIC number, farm details, business details, KYC verification status (`not_submitted` / `pending` / `approved` / `changes_requested` / `rejected`), `accountStatus` (`active` / `suspended`), favorites. |
-| **Machinery Fleet** | **MongoDB Atlas (`equipments`)** | `EQP-...` codes, machine specs (brand, model, HP, year, reg/serial no), daily/hourly/acre rates, `operatorIncluded` offer flag, `fuelIncluded`, GeoJSON coordinates, `verificationStatus`, `status` (`available` / `maintenance` / `inactive`). |
-| **Operators & Multi-Machine Services** | **MongoDB Atlas (`operators`)** | `OPR-...` code, driving license number, base service area, nested `machineryServices` subdocuments (each with `SRV-...` code, `machineryType`, model specialization, experience years, Day/Hour/Acre rates, work notes, separate `images` array, and per-service verification status). |
-| **Bookings & Price Splits** | **MongoDB Atlas (`bookings`)** | `KM-...` booking numbers, `bookingType` (`equipment` \| `operator`), dates, billing unit/qty/acres, server-computed `priceBreakdown` (`rental`, `operator`, `platformFee`, `ownerPayable`, `operatorPayable`, `total`), `ownerPaymentStatus`, `operatorPaymentStatus`, `beforePhotos` / `afterPhotos`, and full `statusHistory` audit timeline. |
-| **Split Payments & Proofs** | **MongoDB Atlas (`payments`)** | Separate payment records per `recipientRole` (`owner` or `operator`), JazzCash / EasyPaisa / Bank IBFT / Cash method, Transaction ID (`TID`), sender details, screenshot URL, verification note, and confirmation timestamp. |
-| **Availability & Maintenance** | **MongoDB Atlas (`availabilities`, `maintenancerecords`)** | Owner-blocked unavailable date ranges and machine repair/service history logs. |
-| **Reviews & Disputes** | **MongoDB Atlas (`reviews`, `disputes`)** | Strict 1-review-per-completed-booking ratings & dispute case records with evidence images and Admin resolutions. |
-| **Alerts & Moderation Logs** | **MongoDB Atlas (`notifications`, `auditlogs`)** | In-app bell alerts, plus immutable Admin KYC/moderation/deletion audit logs. |
-| **Concurrency Locks & Rate Guards** | **MongoDB Atlas (`distributedlocks`, `ratelimitentries`)** | DB-backed TTL locks preventing concurrent double-booking acceptance and 60-second booking request cooldowns/rate limits. |
-| **Images & PDF Documents** | **Cloudinary CDN (`kissan-markaz` folder)** | Profile photos, CNIC Front/Back scans, ownership books, machinery galleries, per-service operator photos, payment screenshots, condition photos, and dispute evidence (falls back to `backend/uploads/` in local dev). |
+| **Login Credentials & UIDs** | **Firebase Authentication** | Email/password credentials, password-reset tokens, Firebase `uid`. Synced on Admin delete (`FIREBASE_SERVICE_ACCOUNT_JSON`). |
+| **Users & KYC Profiles** | **MongoDB Atlas (`users`)** | Codes (`FRM-`, `OWN-`, `OPR-`, `ADM-`), role, phone, WhatsApp, district/tehsil, GeoJSON coordinates, CNIC, farm/business info, KYC status, account suspension state, failed login counter/lockout timestamp, favorites. |
+| **Machinery Fleet** | **MongoDB Atlas (`equipments`)** | `EQP-...` codes, machine specs, rates (Day/Hour/Acre), `operatorIncluded` offer flag, fuel/delivery terms, GeoJSON location, approval status, and `available` / `maintenance` / `inactive` status. |
+| **Operators & Service Sections** | **MongoDB Atlas (`operators`)** | `OPR-...` code, driving license number, base service area, nested `machineryServices` (`SRV-...` code, `machineryType`, rates, experience years, separate uploaded `images`, per-service verification). |
+| **Bookings & Price Splits** | **MongoDB Atlas (`bookings`)** | `KM-...` IDs, `bookingType` (`equipment` \| `operator`), date ranges, server-calculated `priceBreakdown` (`rental`, `operator`, `platformFee` 1%, `ownerPayable`, `operatorPayable`, `total`), dual payment statuses, condition photos, `statusHistory`. |
+| **Split Payments & Proofs** | **MongoDB Atlas (`payments`)** | Separate records per `recipientRole` (`owner` or `operator`), JazzCash / EasyPaisa / Bank IBFT / Cash, TID reference, receipt screenshot URL, verification note. |
+| **Availability & Maintenance** | **MongoDB Atlas (`availabilities`, `maintenancerecords`)** | Owner calendar date blocks and repair/servicing history logs. |
+| **Reviews & Disputes** | **MongoDB Atlas (`reviews`, `disputes`)** | Strict 1-review-per-completed-booking ratings & evidence-backed dispute cases. |
+| **Notifications, Logs & Config** | **MongoDB Atlas (`notifications`, `auditlogs`, `platformsettings`)** | Bell alerts with email delivery status, Admin moderation + `Security` intrusion audit trail, and global maintenance mode config. |
+| **Locks & Rate Guards** | **MongoDB Atlas (`distributedlocks`, `ratelimitentries`)** | DB-backed TTL concurrency locks preventing double-bookings and sliding-window API rate limits. |
+| **Uploaded Images & PDFs** | **Cloudinary CDN (`kissan-markaz`)** | Profile photos, CNIC scans, ownership books, machinery galleries, operator service photos, payment proofs, and dispute evidence (verified by file magic bytes). |
 
 ---
 
-## Core Workflows & Features
+## Core Workflows & Admin Features
 
 ### 1. Customer / Farmer
-- **Separate Marketplace Sections:** Browse **Machinery** (`/equipment`) or **Skilled Operators** (`/operators`) independently, or view both on the **Home** page (`/`).
-- **Clear Operator Choice on Machinery:** Toggle **"I don't need an operator"** (Machinery Only) vs **"Add verified operator"** directly on every machine's booking panel—or see highlighted **"Offer · Operator Included"** machines where an operator is mandatory in the price.
-- **Instant Server Quote & Anti-Spam:** Computes exact totals before submitting, blocks overlapping dates, enforces 60-second booking cooldown, and auto-detects live GPS (restricted to Dera Ghazi Khan Division).
-- **Split Payments & Printable Receipts:** Submit separate payment proofs (`Pay Machine Owner` and `Pay Operator`), download printable **Booking Slip / Invoice (`KM-...`)**, track status updates via Bell alerts + email, and leave 1 verified review per completed booking.
+- Browse **Machinery** (`/equipment`) and **Skilled Operators** (`/operators`) separately, or preview both directly on the **Home** page (`/`).
+- Toggle **"I don't need an operator"** vs **"Add verified operator"** on any machine, or pick **"Offer · Operator Included"** listings.
+- Live GPS discovery restricted to Dera Ghazi Khan Division (`Dera Ghazi Khan`, `Taunsa`, `Muzaffargarh`, `Kot Addu`, `Layyah`, `Rajanpur`), instant server price quote, printable **Booking Slip / Invoice (`KM-...`)**, split payment submission, and 1 review per booking.
 
 ### 2. Equipment Owner
-- **One-Time Hub KYC + Multi-Machine Fleet:** Verify owner identity once (`OWN-...`), then list unlimited machines (`EQP-...`)—each reviewed individually by Admin.
-- **Full Control:** Block busy calendar dates, toggle **Available / Faulty (Maintenance)** (automatically hides faulty machines from public search), upload maintenance logs, assign verified operators, and confirm owner share payment proofs.
+- One-time owner KYC (`OWN-...`), then list multiple machines (`EQP-...`)—each reviewed individually by Admin.
+- Block calendar dates, mark machines **Faulty / Maintenance** (hides them from public search immediately), log servicing records, assign verified operators, and confirm owner share payments.
 
 ### 3. Skilled Operator
-- **Multi-Machinery Service Sections:** Add separate service sections (`SRV-...`) for each machinery type they can operate (e.g., Tractor, Harvester, Sprayer, Seeder), each with dedicated experience years, Day/Hour/Acre rates, work notes, and **separate uploaded photos**.
-- **Independent & Combined Bookings:** Receive standalone operator bookings (`bookingType: "operator"`) directly from farmers OR get assigned alongside rental machines, and confirm receipt of operator payouts.
+- Add multiple dedicated machinery service sections (`SRV-...`) with separate experience, rates, notes, and uploaded machinery photos.
+- Accept standalone operator bookings or machine-paired jobs, and verify operator share payment proofs.
 
 ### 4. Admin Control Center
-- **Dedicated Role Queues:** Separate tabs for **Equipment Owners**, **Farmers**, **Operators** (including **per-service photo review**, **Suspend/Restore Account**, and **Delete Operator**), **Equipment Moderation**, **Bookings**, **Disputes**, and **Audit Logs**.
-- **1% Commission Report:** Monthly breakdown + downloadable CSV report of all bookings, rental/operator shares, and 1% platform commission.
-- **ACID Cascade Deletion + Firebase Auth Sync:** Deleting a user runs inside a MongoDB transaction (`runInTransaction`) cascading bookings, machinery, operator profiles, payments, reviews, disputes, and notifications—and deletes the account from Firebase Authentication.
-- **Email Service Diagnostics:** Live transport status card + **"Send Test Email to Admin"** test button in the Overview tab.
+- **2-Column Registered Users Directory & Full Inspector:** Dedicated **`Registered Users`** tab (alongside **`Equipment Owners`** and **`Farmers`** tabs) displaying a searchable/filterable user list on the left (ID, Name, Email, Role, KYC/Account status, quick **Full Details**, **Suspend/Restore**, **Delete**) and a sticky **Full Details Inspector** on the right (complete KYC documents, Owner's full machinery portfolio with per-machine moderation, and account controls).
+- **1-Click Scheduled Maintenance Mode:** Enable/disable global maintenance banner and maintenance screen (`MaintenancePage`) with custom title, message, and resume ETA directly from Overview.
+- **1% Commission Report & CSV Export:** Live monthly revenue/commission breakdown and full CSV booking export.
+- **ACID Cascade Delete + Firebase Sync:** Deleting an Owner, Operator, or Farmer cleans all linked MongoDB records in an ACID transaction and deletes their Firebase Authentication account.
+
+---
+
+## Security Hardening & Real-Time Admin Attack Alerts
+
+Kissan Markaz enforces defense-in-depth protections verified end-to-end against live production endpoints:
+
+- **Strict Server-Side RBAC & Ownership Isolation:** Every `/api/admin/*`, `/api/getUser`, and `/api/audit-log` route enforces `protect` + `authorizeRoles("admin")`. Resource controllers verify record ownership (`farmer`, `owner`, `booked operator`, or `admin`), and public equipment queries strip private `ownershipDocument` fields.
+- **Auth & Brute-Force Protection:** Firebase ID token verification (1h expiry) + 12-hour signed fallback JWTs, signup role-escalation rejection (blocks `"admin"` and duplicate-signup role switching), `12 req / 15m` auth rate limit, and **5-attempt / 15-minute per-account login lockout (`423 Locked`)**.
+- **Request & Upload Sanitization:** Security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `HSTS`, `x-powered-by` disabled), `1mb` JSON limit, NoSQL `$`-operator & `__proto__` injection blocking, `<script>` XSS payload blocking, scanner path (`/.env`, `/.git`, `../`) rejection, magic-byte file verification (`JPG/PNG/WebP/PDF`), sandboxed static `/uploads` headers (`Content-Security-Policy: default-src 'none'; sandbox`), sanitized error responses, and strict origin CORS.
+- **Unthrottled Admin Login & Intrusion Email Alerts:** Every **Admin Login Success**, **Admin Login Failure** (including wrong password on Firebase Auth fallback or `429`), and **`403` Unauthorized Admin Route Access** immediately records a `Security` `AuditLog` entry, updates the Admin Bell, and sends a `[Kissan Markaz Security]` email to the Admin security inbox with **PKT Date/Time, IP Address, IP City/Country Location, and Device/OS/Browser** details—with **zero cooldown** so repeated attack tries are never suppressed, while normal Farmer/Owner/Operator logins stay quiet.
+- **Zero Known Package Vulnerabilities:** All `backend` and `react-professional` lockfile dependencies patched cleanly (`npm audit`: **0 vulnerabilities**).
 
 ---
 
@@ -98,61 +110,61 @@ Understanding exactly where every piece of information lives:
 ```text
 Kissan Markaz Website Project/
 ├── README.md
+├── LICENSE
 ├── backend/
 │   ├── config/              # MongoDB connection & Firebase Admin SDK setup
-│   ├── controllers/         # Domain-organized controllers (Admin, Auth/User, Equipment, Operator, Booking, Payment, Review, Dispute, Upload, etc.)
-│   ├── middleware/          # protect (Firebase ID token + JWT fallback) & authorizeRoles
-│   ├── models/              # 13 Mongoose schemas & code generators
-│   ├── routes/              # Modular Express 5 route mounts (/api/*)
-│   ├── utils/               # Booking pricing/conflict, expiry cron, ACID cascade delete, Cloudinary/email/lock/geo/region helpers
-│   ├── server.js            # Express app entry + 6-hour stale booking auto-expiry scheduler
-│   ├── seed.js              # Optional initial admin bootstrap helper
-│   ├── Dockerfile           # Container deployment config
+│   ├── controllers/         # Domain controllers (Admin, Booking, Dispute, Equipment, Operator, Payment, Review, Upload, User)
+│   ├── middleware/          # protect, authorizeRoles, rateLimitMiddleware, securityMiddleware, maintenanceMiddleware
+│   ├── models/              # Mongoose schemas (User, Equipment, Operator, Booking, Payment, Review, Dispute, AuditLog, etc.)
+│   ├── routes/              # Modular Express 5 API routers (/api/*)
+│   ├── utils/               # Pricing/conflict, expiry cron, ACID cascade delete, email/Cloudinary/lock/geo/securityAlert helpers
+│   ├── server.js            # Express app, security middleware stack, and booking expiry scheduler
+│   ├── Dockerfile
 │   └── .env.example
 └── react-professional/
-    ├── public/              # Custom SVG favicon, robots.txt, sitemap.xml
+    ├── public/              # Google-ready PNG/ICO/SVG favicons, site.webmanifest, robots.txt, sitemap.xml
     ├── src/
-    │   ├── assets/team/     # Cropped & graded team portraits
-    │   ├── components/      # Navbar, Footer, FileUploader, LocationPicker, EquipmentMap, Dashboard panels
+    │   ├── assets/team/     # Team portraits
+    │   ├── components/      # Navbar, Footer, FileUploader, LocationPicker, EquipmentMap, MaintenancePage, Dashboards
     │   ├── config/          # Firebase client initialization
     │   ├── context/         # AuthContext
-    │   ├── data/            # DG Khan Division & locked Pakistan districts
-    │   ├── pages/           # Home, EquipmentList, OperatorsList, ProductDetails, HowItWorks, AboutSupport, Dashboard, Login/Signup
-    │   └── utils/           # API fetch wrapper, Cloudinary multi-upload, PKR/date formatters, SEO helper
+    │   ├── data/            # DG Khan Division & coming-soon Pakistan districts
+    │   ├── pages/           # Home, EquipmentList, OperatorsList, ProductDetails, HowItWorks, AboutSupport, Dashboard, Auth pages
+    │   └── utils/           # API client, Cloudinary uploads, formatters, SEO helper
     ├── firebase.json        # Firebase Hosting SPA rewrite config
     └── .env.example
 ```
 
 ---
 
-## Local Setup & Environment Variables
+## Local Setup & Production Deployment
 
 ### 1. Prerequisites
 - Node.js `v20+`
 - MongoDB Atlas URI
 - Firebase Project (Authentication + Hosting)
-- Cloudinary Account (for cloud photo/PDF storage)
+- Cloudinary Account
 
-### 2. Backend Setup (`backend/`)
+### 2. Backend (`backend/`)
 ```bash
 cd backend
 npm install
 cp .env.example .env
-# Fill in MONGO_URI, FIREBASE_PROJECT_ID, FIREBASE_SERVICE_ACCOUNT_JSON,
-# CLOUDINARY_* keys, and EMAIL_WEBHOOK_URL / EMAIL_WEBHOOK_SECRET (or BREVO_API_KEY / SMTP_*)
+# Configure MONGO_URI, JWT_SECRET_KEY, FIREBASE_PROJECT_ID, FIREBASE_SERVICE_ACCOUNT_JSON,
+# CLOUDINARY_*, SECURITY_ALERT_EMAIL, and EMAIL_WEBHOOK_URL / EMAIL_WEBHOOK_SECRET
 npm run dev
 ```
-API runs at `http://localhost:5001` (`GET /api/health` returns `{ ok: true }`).
+API runs on `http://localhost:5001` (`GET /api/health` returns `{ ok: true }`).
 
-### 3. Frontend Setup (`react-professional/`)
+### 3. Frontend (`react-professional/`)
 ```bash
 cd react-professional
 npm install
 cp .env.example .env
-# Fill in VITE_API_URL=http://localhost:5001 and VITE_FIREBASE_* web config keys
+# Configure VITE_API_URL=http://localhost:5001 and VITE_FIREBASE_* keys
 npm run dev
 ```
-Frontend runs at `http://localhost:5173`.
+Frontend runs on `http://localhost:5173`.
 
 ### 4. Production Deployment
 - **Frontend (Firebase Hosting):**
@@ -161,7 +173,7 @@ Frontend runs at `http://localhost:5173`.
   npm run lint && npm run build
   firebase deploy --only hosting
   ```
-- **Backend (Render Web Service):** Connect GitHub repo `main` branch (`backend/` root, `npm install`, `npm start`), set production env vars including `CLIENT_URL`, `MONGO_URI`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `CLOUDINARY_*`, and `EMAIL_WEBHOOK_URL` + `EMAIL_WEBHOOK_SECRET` (HTTPS port `443` email bridge so live emails never block on SMTP).
+- **Backend (Render):** Auto-deploys from GitHub `main` (`backend/` root, `npm install`, `npm start`) with production environment variables configured in Render Dashboard.
 
 ---
 
@@ -178,7 +190,7 @@ Built by students at **COMSATS University Islamabad, Sahiwal Campus**:
 
 ## Customer Support
 
-Have a question, verification request, or issue on **Kissan Markaz**?
+Have a question, verification inquiry, or issue on **Kissan Markaz**?
 - **Customer Support Email:** [onlinemanagerhi@gmail.com](mailto:onlinemanagerhi@gmail.com)
 - **Phone / WhatsApp Helpline:** `0332-6497663`
 - **Website Support Page:** [https://kissanmarkaz-website.web.app/about](https://kissanmarkaz-website.web.app/about)
