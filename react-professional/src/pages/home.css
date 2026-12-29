@@ -411,6 +411,10 @@
   object-fit: cover;
 }
 
+.home-featured-img-wrap img.is-operator-portrait {
+  object-position: center 20%;
+}
+
 .home-featured-placeholder {
   height: 100%;
   display: grid;
@@ -418,6 +422,35 @@
   color: var(--km-muted);
   font-size: 13px;
   font-weight: 600;
+}
+
+.home-op-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #edf3ec;
+}
+
+.home-op-initials {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: #163624;
+  color: #ffffff;
+  font-family: var(--km-font-display);
+  font-size: 20px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  letter-spacing: 0.04em;
+}
+
+.home-op-placeholder-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #2c4435;
 }
 
 .home-featured-body {

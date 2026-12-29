@@ -20,6 +20,16 @@ function formatCleanTehsils(tehsils = []) {
     .join(", ");
 }
 
+function getOperatorInitials(name = "") {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "OP";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export default function Home() {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
@@ -320,11 +330,8 @@ export default function Home() {
               <div className="home-featured-grid">
                 {operators.map((op) => {
                   const services = op.machineryServices || [];
-                  const firstServiceWithPhoto = services.find(
-                    (s) => Array.isArray(s.images) && s.images.length > 0,
-                  );
-                  const coverImg =
-                    firstServiceWithPhoto?.images?.[0] || op.user?.profilePhoto;
+                  const profileImg = op.user?.profilePhoto?.trim() || "";
+                  const operatorInitials = getOperatorInitials(op.user?.name);
                   const typeNames =
                     services.length > 0
                       ? Array.from(
@@ -351,16 +358,22 @@ export default function Home() {
                       className="home-featured-card"
                     >
                       <div className="home-featured-img-wrap">
-                        {coverImg ? (
+                        {profileImg ? (
                           <img
-                            src={optimizeImageUrl(coverImg, 640)}
-                            alt={`${op.user?.name || "Verified Operator"} — ${typeNames[0] || "Machinery Operator"} in ${op.serviceArea || op.user?.district || "Dera Ghazi Khan"}`}
+                            src={optimizeImageUrl(profileImg, 640)}
+                            alt={`${op.user?.name || "Verified Operator"} profile photo — ${typeNames[0] || "Machinery Operator"} in ${op.serviceArea || op.user?.district || "Dera Ghazi Khan"}`}
+                            className="is-operator-portrait"
                             loading="lazy"
                             decoding="async"
                           />
                         ) : (
-                          <div className="home-featured-placeholder">
-                            {op.operatorCode || "Verified Operator"}
+                          <div className="home-featured-placeholder home-op-placeholder">
+                            <span className="home-op-initials" aria-hidden="true">
+                              {operatorInitials}
+                            </span>
+                            <span className="home-op-placeholder-label">
+                              {op.operatorCode || "Verified Operator"}
+                            </span>
                           </div>
                         )}
                       </div>
