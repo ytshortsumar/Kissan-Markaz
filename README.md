@@ -201,3 +201,25 @@ Have a question, verification inquiry, or issue on **Kissan Markaz**?
 
 **All Rights Reserved.** Copyright © 2026 **Umar Farooq Bhatti**.  
 This repository is published for educational, academic, and portfolio showcase purposes. No part of this codebase may be copied, redistributed, or used commercially without explicit written permission from the author. See [`LICENSE`](LICENSE) for details.
+
+---
+
+## Screenshots
+
+### Homepage
+![Homepage](screenshots/Screenshot_2026-12-29_160536.png)
+
+### Machinery & Operators
+![Machinery and Operators](screenshots/Screenshot_2026-12-29_160555.png)
+
+### Equipment
+![Equipment](screenshots/Screenshot_2026-12-29_160614.png)
+
+### Admin Dashboard
+![Admin Dashboard](screenshots/Screenshot_2026-12-29_160724.png)
+
+### Bookings
+![Bookings](screenshots/Screenshot_2026-12-29_160741.png)
+
+### Maintenance
+![Maintenance](screenshots/Screenshot_2026-12-29_160834.png)
